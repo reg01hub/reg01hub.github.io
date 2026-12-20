@@ -2735,12 +2735,14 @@ const targetFor = (c, R) => R.monthMode ? monthTarget(c, R.month) : proratedTarg
 
 /* ================= komponen pilihan ceklis (multi pilih) =================
    kosong = semua (tanpa filter). Perubahan diterapkan saat tombol Terapkan / pilihan ditutup. */
+/* toko yang dicentang tapi tidak lagi masuk filter branch / jenis toko dilepas, supaya tabel tidak kosong */
+const stPickTrim = () => { const P = App.ui.stPick || {}, a = P[App.page]; if (!Array.isArray(a) || !a.length) return; const ok = a.filter(c => typeOkBase(c)); App.ui.stPick = Object.assign({}, P, { [App.page]: ok }); if (App.ui._g && !ok.includes(App.ui._g)) App.ui._g = ''; };
 const ML = v => Array.isArray(v) ? v.map(String) : (v == null || v === '' ? [] : [String(v)]);
 const inML = (v, x) => { const a = ML(v); return !a.length || a.includes(String(x)); };
 const MSEL_SET = {
   prPick: a => { App.ui.prPick = a; App.ui.prOne = ''; },
-  typeF: a => { App.ui.typeF = a.join(','); App.cache.tr = null; },
-  brF: a => { App.ui.brF = a.join(','); App.cache.tr = null; }
+  typeF: a => { App.ui.typeF = a.join(','); App.cache.tr = null; stPickTrim(); },
+  brF: a => { App.ui.brF = a.join(','); App.cache.tr = null; stPickTrim(); }
 };
 function msel(key, label, opts, cur) {
   opts = opts.map(o => Array.isArray(o) ? [String(o[0]), String(o[1])] : [String(o), String(o)]);
@@ -3002,7 +3004,8 @@ function renderPeriod() {
   const box = $('#periodBox');
   if (App.page === 'home' || isOps(App.page)) { box.innerHTML = ''; return; }
   const bsel = App.page !== 'toko' && !scopeOn() && new Set(storeCodes().map(sBr).filter(Boolean)).size > 1 ? msel('brF', 'Branch', BRANCHES.filter(b => storeCodes().some(c => sBr(c) === b)).map(b => [b, b]), String(App.ui.brF || '').split(',').filter(Boolean)) : '';
-  const tsel = bsel + (hasTypes() && App.page !== 'toko' && !scopeOn() ? msel('typeF', 'Jenis toko', TYPES.filter(t => storeCodes().some(c => sType(c) === t)).map(t => [t, TYPE_LABEL[t]]), String(App.ui.typeF || '').split(',').filter(Boolean)) : '');
+  const tsel = bsel + (hasTypes() && App.page !== 'toko' && !scopeOn() ? msel('typeF', 'Jenis toko', TYPES.filter(t => storeCodes().some(c => sType(c) === t)).map(t => [t, TYPE_LABEL[t]]), String(App.ui.typeF || '').split(',').filter(Boolean)) : '')
+    + (App.page !== 'toko' && !scopeOn() && !['ai'].includes(App.page) && storeCodes().length > 1 ? stSel('_g', stBase()) : '');
   if (['report', 'promo', 'omni', 'eac', 'lost', 'detention', 'health', 'ssr', 'growth', 'stok', 'transfer', 'ro', 'pica', 'juknis', 'bc', 'omset', 'satr', 'sabo', 'ai'].includes(App.page)) { box.innerHTML = tsel; return; }
   if (!App.lastDate || ['admin', 'settings', 'links', 'bm_target', 'bm_dinas', 'produk', 'wbr'].includes(App.page)) { box.innerHTML = ''; return; }
   const L = App.lastDate, cm = L.slice(0, 7);
@@ -6299,7 +6302,7 @@ function pageOmset(view) {
   /* sales s/d kemarin dari ringkasan DSR (bila kumulatif CARE tidak ada) */
   const prevTY = c => { let t = 0; for (let d = m + '-01'; d < D; d = addDays(d, 1)) { const v = tyVal(c, d); if (v) t += v; } return t; };
   /* share omset untuk grup: selalu tampil seluruh toko area (juga untuk akun toko yang sedang piket) */
-  const tOk = c => (!App.ui.typeF || App.ui.typeF.split(',').includes(sType(c))) && (!App.ui.brF || App.ui.brF.split(',').includes(sBr(c)));
+  const tOk = c => (!App.ui.typeF || App.ui.typeF.split(',').includes(sType(c))) && (!App.ui.brF || App.ui.brF.split(',').includes(sBr(c))) && (!stPick().length || stPick().includes(String(c)));
   const codes = [...area].filter(c => tOk(c) && (monthTarget(c, m) || (S && S.rows.some(r => r[0] === c))));
   const rows = codes.map(c => { const T = monthTarget(c, m), tD = T * dw, tC = T * cw, r = S ? S.rows.find(x => x[0] === c) : null, rc = C ? C.rows.find(x => x[0] === c) : null;
     const sales = r ? r[2] : null, cum = rc ? rc[2] : (sales != null ? prevTY(c) + sales : null);
@@ -8391,8 +8394,8 @@ function perfHsCard(X) {
     </div>${bar}${cats}</section>`;
 }
 function pagePerf(view) {
-  { const e = perfEnd(); setHead('Ringkasan Performance', (scopeOn() ? 'Toko ' + sName(App.ui.scope) : 'Regional 01 · semua toko') + (e ? ` · periode 1–${+e.slice(8)} ${fmtMonth(e.slice(0, 7))}${App.period.mode === 'range' || App.period.mode === 'day' ? ' (MTD s/d tanggal terpilih)' : ''}` : '') + ' · penjualan, target harian, saran tindakan, produk & stok'); }
-  const key = (scopeOn() ? App.ui.scope : 'all') + '|' + perfEnd() + '|' + (App.ui.typeF || '') + '|' + (App.ui.brF || '');
+  { const e = perfEnd(); setHead('Ringkasan Performance', (scopeOn() ? 'Toko ' + sName(App.ui.scope) : stPick().length ? 'Regional 01 · ' + stPick().length + ' toko dipilih' : 'Regional 01 · semua toko') + (e ? ` · periode 1–${+e.slice(8)} ${fmtMonth(e.slice(0, 7))}${App.period.mode === 'range' || App.period.mode === 'day' ? ' (MTD s/d tanggal terpilih)' : ''}` : '') + ' · penjualan, target harian, saran tindakan, produk & stok'); }
+  const key = (scopeOn() ? App.ui.scope : 'all') + '|' + perfEnd() + '|' + (App.ui.typeF || '') + '|' + (App.ui.brF || '') + '|' + stPick().join(',');
   if (!App.perf || App.perf.key !== key) {
     view.innerHTML = '<div class="loading"><span class="spin"></span>Menyusun ringkasan performance…</div>';
     perfData().then(d => { App.perf = { key, X: d }; if (App.page === 'perf') render(); }, e => { App.perf = { key, err: errMsg(e) }; if (App.page === 'perf') render(); });
@@ -10114,7 +10117,8 @@ document.addEventListener('click', async e => {
     if (t.tFoot) for (const tr of t.tFoot.rows) { const c = cellAt(tr, idx); if (!c) continue; if (c.span > 1) c.td.colSpan = c.span + 1; else { const td = document.createElement('td'); td.className = 'brc'; td.style.cssText = c.td.style.cssText; c.td.after(td); } }
   }
   let q = false;
-  const run = () => { q = false; if (typeof App === 'undefined' || !App || !App.stores) return; for (const t of document.querySelectorAll('table:not([data-brc])')) { try { doTable(t); } catch (e) { t.dataset.brc = 'x'; } } };
+  const run = () => { q = false; if (typeof App === 'undefined' || !App || !App.stores) return;
+    { const g = document.querySelector('#periodBox [data-msel="st:_g"]'); if (g) { const own = document.querySelector('#view [data-msel^="st:"]'); g.style.display = own ? 'none' : ''; } } for (const t of document.querySelectorAll('table:not([data-brc])')) { try { doTable(t); } catch (e) { t.dataset.brc = 'x'; } } };
   const kick = () => { if (!q) { q = true; requestAnimationFrame(run); } };
   new MutationObserver(kick).observe(document.body, { childList: true, subtree: true });
   kick();
