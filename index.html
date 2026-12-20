@@ -1772,8 +1772,8 @@ function parseOmni(rows, hi, h, fileName) {
   const firstCh = Math.min(...Object.values(chStart));
   let siteC = -1, codeC = -1;
   for (const R of [hi, sr, hi - 1, hi + 1]) { if (R == null || R < 0 || !rows[R]) continue; const hh = rows[R].map(normH);
-    if (codeC < 0) codeC = hh.findIndex((x, j) => j < firstCh && (x === 'sitecode' || x === 'kodetoko' || x === 'kode'));
-    if (siteC < 0) siteC = hh.findIndex((x, j) => j < firstCh && (x === 'sitename' || x === 'site' || x === 'namatoko' || x === 'store')); }
+    if (codeC < 0) codeC = hh.findIndex((x, j) => j < firstCh && ['sitecode', 'kodetoko', 'kode', 'kodesite', 'codesite', 'siteid', 'site'].includes(x) && /^\d{3,6}$/.test(String((rows[Math.max(hi, sr) + 1] || [])[j] ?? '').trim().replace(/\.0+$/, '')));
+    if (siteC < 0) siteC = hh.findIndex((x, j) => j < firstCh && j !== codeC && (x === 'sitename' || x === 'namatoko' || x === 'store' || x === 'storename' || x === 'site')); }
   if (siteC < 0 && codeC < 0) siteC = 0;
   /* bulan dari judul di atas tabel */
   let month = null;
@@ -1781,8 +1781,8 @@ function parseOmni(rows, hi, h, fileName) {
   const data = {}, names = {}; let n = 0;
   for (let i = Math.max(hi, sr) + 1; i < rows.length; i++) {
     const r = rows[i] || [];
-    let code = codeC >= 0 ? String(r[codeC] ?? '').trim() : '', name = '';
-    if (siteC >= 0) { const loc = parseLoc(r[siteC]); if (loc && /^\d{3,6}$/.test(loc.code)) { if (!code) code = loc.code; name = loc.name; } }
+    let code = codeC >= 0 ? String(r[codeC] ?? '').trim().replace(/\.0+$/, '') : '', name = '';
+    if (siteC >= 0) { const loc = parseLoc(r[siteC]); if (loc && /^\d{3,6}$/.test(loc.code)) { if (!code) code = loc.code; name = loc.name; } else if (code && loc) name = loc.name; }
     if (!/^\d{3,6}$/.test(code)) continue;
     const o = {}; for (const [k] of OMNI_KEYS) o[k] = col[k] !== undefined ? numV(r[col[k]]) : 0;
     data[code] = o; names[code] = name; n++;
@@ -9322,8 +9322,8 @@ async function downloadTemplate(m) {
   const ts = [['', '', '', '', '', label], ['REGIONAL', 'SALES DISTRICT', 'SUB DISTRICT', 'SITE CODE', 'SITE NAME', 'Offline', 'EA', 'WAB', 'Eiger', 'Outlive', 'Total']];
   codes.forEach((c, i) => { const t = T[c] || {}; const r = ts.length + 1; ts.push(['REG 01', 'DKI', sBr(c) || 'REG 01', c, fullName(c), t.offline || null, t.ea || null, t.wab || null, { f: `F${r}+G${r}+H${r}` }, t.outlive || null, { f: `I${r}+J${r}` }]); });
   /* Target OmniChannel (format sama dengan sheet monitoring) */
-  const os = [['Site Name', label], ['', '① ENDLESS AISLE', '② EIGERINDO VOUCHER', '③ TAX INVOICE', '④ EASAP', 'TOTAL'], ['', 'Target', 'Target', 'Target', 'Target', 'Target']];
-  codes.forEach(c => { const o = O[c] || {}; const r = os.length + 1; os.push([c + ' - ' + fullName(c), o.ea || null, o.ev || null, o.ti || null, o.es || null, { f: `SUM(B${r}:E${r})` }]); });
+  const os = [['Site', 'Site Name', label], [null, '', '① ENDLESS AISLE', '② EIGERINDO VOUCHER', '③ TAX INVOICE', '④ EASAP', 'TOTAL'], [null, '', 'Target', 'Target', 'Target', 'Target', 'Target']];
+  codes.forEach(c => { const o = O[c] || {}; const r = os.length + 1; os.push([/^\d+$/.test(c) ? +c : c, fullName(c), o.ea || null, o.ev || null, o.ti || null, o.es || null, { f: `SUM(C${r}:F${r})` }]); });
   /* Bobot harian */
   const ws3 = [[label], ['Date', 'Day', 'Daily Ratio', 'Cumm. Ratio']];
   for (let d = 1; d <= n; d++) { const iso = m + '-' + pad(d), r = ws3.length + 1; ws3.push([iso, ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][dowOf(iso)], W[d] != null ? W[d] : null, { f: d === 1 ? `C${r}` : `D${r - 1}+C${r}` }]); }
@@ -9340,7 +9340,7 @@ async function downloadTemplate(m) {
     return ws;
   };
   XLSX.utils.book_append_sheet(wb, mk(ts, [9, 15, 13, 10, 40, 14, 14, 14, 14, 14, 14], [], [5, 6, 7, 8, 9, 10]), 'Target Sales');
-  XLSX.utils.book_append_sheet(wb, mk(os, [44, 18, 20, 16, 14, 16], [], [1, 2, 3, 4, 5]), 'Target OmniChannel');
+  XLSX.utils.book_append_sheet(wb, mk(os, [8, 40, 18, 20, 16, 14, 16], [], [2, 3, 4, 5, 6]), 'Target OmniChannel');
   XLSX.utils.book_append_sheet(wb, mk(ws3, [12, 12, 12, 13], [2, 3], []), 'Bobot Harian');
   XLSX.utils.book_append_sheet(wb, mk(es, [10, 40, ...MS.map(() => 14)], [], MS.map((_, i) => i + 2)), 'Target EAC');
   const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
