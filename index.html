@@ -2001,7 +2001,7 @@ async function loadAll(opt) {
   App.settings.billStatuses = App.settings.billStatuses || {}; App.settings.txTypes = App.settings.txTypes || {};
   App.overrides = M.overrides || {};
   App.weights = M.weights || {};
-  App.index = M.index || {}; App.index.sales = App.index.sales || {}; App.index.stock = App.index.stock || {};
+  App.index = M.index || {}; App.index.sales = App.index.sales || {}; App.index.stock = App.index.stock || {}; App.daily = null;
   App.stores = M.stores || {}; App.phMeta = M.phIdx || null; App.commits = M.commits || {};
   App.tgtDetail = M.targets || {}; App.tgtBasis = M.tgtBasis || 'total'; App.targets = targetsFromDetail();
   App.pendingUsers = M.pendingUsers || 0;
@@ -4430,7 +4430,7 @@ const emptyMonthsNote = (ms, admin) => ms.length ? `<div class="note" style="bor
 function storeGrowth(c, D) {
   const box = $('#sgBox'), sub = $('#sgSub'); if (!box) return;
   if (!App.daily) { loadDaily().then(() => { if (App.page === 'toko' && App.ui.store === c) storeGrowth(c, D); }).catch(() => { if (sub) sub.textContent = 'data tahun lalu gagal dimuat'; }); return; }
-  if (!App.daily.map.size) { sub.textContent = 'belum ada data tahun lalu'; box.innerHTML = '<p class="small muted" style="margin:0">Upload file sales harian tahun lalu (Report Daily Sales) di Kelola data untuk melihat growth.</p>'; return; }
+  if (!App.daily.map.size || App.daily.minY >= D.slice(0, 4)) { sub.textContent = 'belum ada data tahun lalu'; box.innerHTML = '<p class="small muted" style="margin:0">Upload Item DSR tahun lalu (mis. DSR 2025) di Kelola data untuk melihat growth.</p>'; return; }
   const basis = App.ui.gwBasis || 'date', comp = App.ui.gwComp !== false, g = growthFor(c, D, basis, comp), y = +D.slice(0, 4);
   sub.textContent = `acuan ${fmtDate(D)} vs ${fmtDate(lyDate(D, basis))} · ${basis === 'dow' ? 'hari sama' : 'tanggal sama'}${comp ? ' · hanya tanggal yang ada datanya' : ''}`;
   const tile = (lbl, k, note) => { const v = g[k + 'G']; return `<div class="pt-tile" style="background:${v == null ? '#5A6482' : v >= 0 ? '#13806F' : '#C0392B'}"><span>${lbl}</span><b>${v == null ? '–' : (v >= 0 ? '+' : '') + fmtPct(v, 1)}</b><small style="color:#fff;opacity:.9">${fmtRpS(g[k + 'T'])} vs ${fmtRpS(g[k + 'L'])}${note ? ' · ' + note : ''}</small></div>`; };
@@ -4445,7 +4445,17 @@ function storeGrowth(c, D) {
         scales: { x: { ticks: { color: ink }, grid: { display: false } }, y: { ticks: { color: ink, callback: v => fmtRpS(v) }, grid: { color: css('--line') } } } } })); }
 }
 /* ================= halaman: Growth vs Tahun Lalu ================= */
-async function loadDaily() { const C = await api('daily'); const M = new Map(), N = {}; for (const r of C.rows || []) { M.set(r[1] + '|' + r[0], r[3]); if (r[2]) N[r[1]] = r[2]; } App.daily = { map: M, names: N }; }
+/* data pembanding (tahun lalu dst.): gross per toko per tanggal dari Item DSR yang sudah diupload (bulan & tahun berapa pun).
+   File Report Daily Sales hanya dipakai untuk tanggal yang belum punya Item DSR. */
+async function loadDaily() {
+  let C = { rows: [] }; try { C = await api('daily'); } catch (e) { C = { rows: [] }; }
+  const M = new Map(), N = {}; let nDsr = 0;
+  for (const r of C.rows || []) { M.set(r[1] + '|' + r[0], r[3]); if (r[2]) N[r[1]] = r[2]; }
+  const S = (App.index && App.index.sales) || {};
+  for (const m in S) for (const c in S[m]) { const x = S[m][c]; if (!x || !x.g) continue; for (const d of x.d || []) { M.set(c + '|' + m + '-' + pad(d), +x.g[d] || 0); nDsr++; } }
+  let minY = '9999'; for (const k of M.keys()) { const y = k.slice(-10, -6); if (y < minY) minY = y; }
+  App.daily = { map: M, names: N, nDsr, minY };
+}
 /* sales tahun berjalan per toko per tanggal: dari ringkasan DSR (gross, semua item) atau, bila tidak ada, dari data sales harian ringkas */
 function tyVal(c, iso) {
   const x = (App.index.sales[iso.slice(0, 7)] || {})[c], dd = +iso.slice(8);
@@ -4549,7 +4559,7 @@ function gwDetail(o) {
 function pageGrowth(view) {
   const U = App.ui;
   if (!App.daily) { view.innerHTML = '<div class="loading"><span class="spin"></span>Mengambil data sales tahun lalu…</div>'; loadDaily().then(render).catch(e => { view.innerHTML = `<div class="empty-state"><h2>Gagal memuat data tahun lalu</h2><p class="muted">${esc(errMsg(e))}</p></div>`; }); return; }
-  if (!App.daily.map.size) { setHead('Growth vs Tahun Lalu', ''); view.innerHTML = `<div class="empty-state"><h2>Belum ada data sales tahun lalu</h2><p class="muted">${App.admin ? 'Upload file Report Daily Sales (format Site ID, Site Name, Branch, lalu kolom per tanggal) di Kelola data. Hanya toko Regional 01 yang diambil.' : 'Admin belum mengunggah data pembanding tahun lalu.'}</p></div>`; return; }
+  if (!App.daily.map.size || App.daily.minY >= (repLast() || todayISO()).slice(0, 4)) { setHead('Growth vs Tahun Lalu', ''); view.innerHTML = `<div class="empty-state"><h2>Belum ada data sales tahun lalu</h2><p class="muted">${App.admin ? 'Upload <b>Item DSR tahun lalu</b> (mis. DSR 2025, per bulan) di Kelola data, sama seperti upload DSR harian. Sales tahun lalu otomatis diambil dari DSR tersebut. Hanya toko Regional 01 yang diambil.' : 'Admin belum mengunggah data pembanding tahun lalu.'}</p></div>`; return; }
   const maxD = repLast() || todayISO(), D = U.gwDate && U.gwDate <= maxD ? U.gwDate : maxD; U.gwDate = D;
   const basis = U.gwBasis || 'date', lfl = !!U.gwLfl;
   const y = D.slice(0, 4), m = D.slice(0, 7), mFrom = m + '-01', yFrom = y + '-01-01';
@@ -4603,7 +4613,7 @@ function pageGrowth(view) {
       <tr>${sh('dT', y)}${sh('dL', +y - 1)}${sh('dG', 'Growth')}${sh('mT', y)}${sh('mL', +y - 1)}${sh('mG', 'Growth')}${sh('yT', y)}${sh('yL', +y - 1)}${sh('yG', 'Growth')}</tr></thead>
       <tbody>${srt.map(r => `<tr data-store="${esc(r.c)}" style="cursor:pointer"><td class="nm">${esc(r.c)} · ${esc(r.name)}${r.isNew ? '<small style="color:var(--info)">toko baru · belum ada pembanding</small>' : r.closed ? '<small>tidak ada penjualan tahun ini</small>' : ''}</td>${cells(r)}</tr>`).join('')}</tbody>
       <tfoot><tr><td class="nm" style="background:#0B1B4A;color:#fff">${esc(tot.name)}</td>${cells(tot).replace(/ dpos| dneg/g, '')}</tr></tfoot></table></div>
-    <p class="small muted">Tahun ini = gross dari Item DSR (semua item, termasuk paper bag & voucher, supaya sebanding dengan data tahun lalu); bila DSR tanggal itu belum ada, dipakai data sales harian yang diupload. Tahun lalu = file sales harian (Report Daily Sales). Like-for-like hanya menghitung toko yang punya penjualan di kedua tahun. "Hari sama" membandingkan dengan hari yang sama 52 minggu lalu (Sabtu vs Sabtu).</p>
+    <p class="small muted">Tahun ini = gross dari Item DSR (semua item, termasuk paper bag & voucher, supaya sebanding dengan data tahun lalu); bila DSR tanggal itu belum ada, dipakai data sales harian yang diupload. Tahun lalu = gross dari Item DSR tahun tersebut; file Report Daily Sales hanya dipakai untuk tanggal yang belum ada DSR-nya. Like-for-like hanya menghitung toko yang punya penjualan di kedua tahun. "Hari sama" membandingkan dengan hari yang sama 52 minggu lalu (Sabtu vs Sabtu).</p>
     ${DT.mc}${DT.pr}
   </div>`;
   /* grafik bulanan */
