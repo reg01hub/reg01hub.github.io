@@ -10051,5 +10051,72 @@ document.addEventListener('click', async e => {
 });
 </script>
 
+
+<script>/* REG 01: kolom Branch otomatis di setiap tabel per toko (muncul bila isi tabel berasal dari lebih dari 1 branch) */
+(function () {
+  const TOKO_H = /^(toko|store|nama toko|nama store|outlet)\b/i;
+  let nameMap = null, nameVer = null;
+  const brOfCode = c => { c = String(c || '').trim(); if (!c) return ''; return (typeof sBr === 'function' ? sBr(c) : '') || ''; };
+  const names = () => {
+    if (nameMap && nameVer === App.stores) return nameMap;
+    nameMap = new Map(); nameVer = App.stores;
+    const add = (n, c) => { n = String(n || '').toLowerCase().replace(/\s+/g, ' ').trim(); if (n && !nameMap.has(n)) nameMap.set(n, c); };
+    for (const c in (App.stores || {})) { const x = App.stores[c] || {}; add(x.alias, c); add(x.name, c); add(typeof shortName === 'function' ? shortName(x.name) : '', c); add(typeof sName === 'function' ? sName(c) : '', c); }
+    return nameMap;
+  };
+  const cellAt = (tr, idx) => { let col = 0; for (const td of tr.cells) { const span = td.colSpan || 1; if (idx >= col && idx < col + span) return { td, start: col, span }; col += span; } return null; };
+  function rowCode(tr, td) {
+    if (tr.dataset.store) return tr.dataset.store;
+    const dr = tr.getAttribute('data-row');
+    if (dr && App.tables) { const [id, i] = dr.split('|'); const r = App.tables[id] && App.tables[id].rows[+i]; if (r) { const c = r.c || r.code || r.site || r.store; if (c && brOfCode(c)) return String(c); } }
+    if (!td) return '';
+    const txt = td.textContent || '';
+    for (const m of txt.matchAll(/\b\d{4}\b/g)) if (brOfCode(m[0])) return m[0];
+    const N = names(); const cand = [td.querySelector('.nm,b'), td].filter(Boolean).map(e => e.textContent.toLowerCase().replace(/\s+/g, ' ').trim());
+    for (const k of cand) { if (N.has(k)) return N.get(k); }
+    for (const el of td.querySelectorAll('*')) { const k = el.textContent.toLowerCase().replace(/\s+/g, ' ').trim(); if (N.has(k)) return N.get(k); }
+    const full = cand[cand.length - 1]; let best = '', bc = '';
+    for (const [n, c] of N) if (n.length >= 6 && n.length > best.length && full.startsWith(n)) { best = n; bc = c; }
+    return bc;
+  }
+  function doTable(t) {
+    if (!t.tHead || !t.tBodies.length) return;
+    const hr = t.tHead.rows; if (!hr.length) return;
+    const ths = [...hr[0].cells];
+    if ([...t.tHead.querySelectorAll('th')].some(th => /branch/i.test(th.textContent))) { t.dataset.brc = 'x'; return; }
+    let th = ths.find(h => /^(toko|store|nama toko|nama store)\b/i.test(h.textContent.trim())) || ths.find(h => TOKO_H.test(h.textContent.trim()));
+    if (!th) { t.dataset.brc = 'x'; return; }
+    let idx = 0; for (const h of ths) { if (h === th) break; idx += h.colSpan || 1; }
+    const rows = [...t.tBodies].flatMap(b => [...b.rows]);
+    const info = rows.map(tr => { const c = cellAt(tr, idx); if (!c || c.span > 1) return null; const code = rowCode(tr, c.td); return { tr, c, br: brOfCode(code) }; });
+    const ok = info.filter(x => x && x.br);
+    const real = info.filter(Boolean).length;
+    if (!ok.length || ok.length < real * 0.5 || new Set(ok.map(x => x.br)).size < 2) { t.dataset.brc = 'x'; return; }
+    t.dataset.brc = String(idx);
+    const nh = document.createElement('th'); nh.textContent = 'Branch'; nh.className = 'brc-h s'; nh.title = 'Klik untuk urutkan per branch';
+    if (th.rowSpan > 1) nh.rowSpan = th.rowSpan; th.after(nh);
+    nh.addEventListener('click', e => { e.stopPropagation(); const dir = t.dataset.brdir === 'asc' ? 'desc' : 'asc'; t.dataset.brdir = dir;
+      for (const b of t.tBodies) { const rs = [...b.rows]; rs.sort((a, z) => { const x = a.dataset.br || '~', y = z.dataset.br || '~'; return dir === 'asc' ? x.localeCompare(y) : y.localeCompare(x); }); rs.forEach(r => b.appendChild(r)); }
+      nh.textContent = 'Branch ' + (dir === 'asc' ? '▲' : '▼'); });
+    for (const x of info) {
+      if (!x) { continue; }
+      const td = document.createElement('td'); td.className = 'brc'; td.innerHTML = x.br ? `<span class="brc-pill">${x.br.replace(/^DKI\s*/, 'DKI ')}</span>` : '–';
+      x.tr.dataset.br = x.br || ''; x.c.td.after(td);
+    }
+    for (const tr of rows) if (!tr.querySelector('td.brc')) { const c = cellAt(tr, idx); if (c && c.span > 1) c.td.colSpan = c.span + 1; else if (c) { const td = document.createElement('td'); td.className = 'brc'; c.td.after(td); } }
+    if (t.tFoot) for (const tr of t.tFoot.rows) { const c = cellAt(tr, idx); if (!c) continue; if (c.span > 1) c.td.colSpan = c.span + 1; else { const td = document.createElement('td'); td.className = 'brc'; td.style.cssText = c.td.style.cssText; c.td.after(td); } }
+  }
+  let q = false;
+  const run = () => { q = false; if (typeof App === 'undefined' || !App || !App.stores) return; for (const t of document.querySelectorAll('table:not([data-brc])')) { try { doTable(t); } catch (e) { t.dataset.brc = 'x'; } } };
+  const kick = () => { if (!q) { q = true; requestAnimationFrame(run); } };
+  new MutationObserver(kick).observe(document.body, { childList: true, subtree: true });
+  kick();
+})();
+</script>
+<style>
+th.brc-h{white-space:nowrap;cursor:pointer}
+td.brc{white-space:nowrap}
+.brc-pill{display:inline-block;padding:2px 8px;border-radius:999px;background:#E8EDF8;color:#0F3192;font-weight:700;font-size:12px;line-height:1.4}
+</style>
 </body>
 </html>
