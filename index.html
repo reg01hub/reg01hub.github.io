@@ -20,7 +20,7 @@
      PENGATURAN: tempel URL Web App Apps Script dari spreadsheet (berakhiran /exec)
      ===================================================================== -->
 <script>
-const SHEET_API_URL = "https://script.google.com/macros/s/AKfycbzKLJEO7fr-iqBTvbbh7bE20BjTOZ_FPXshn-oRH-_mrBsJL2zq2nrGtZpLthC8LsQ3mA/exec";   /* ganti dengan Web App URL (berakhiran /exec) dari Apps Script Master REG 01 Hub */
+const SHEET_API_URL = "https://script.google.com/macros/s/AKfycbzKLJEO7fr-iqBTvbbh7bE20BjTOZ_FPXshn-oRH-_mrBsJL2zq2nrGtZpLthC8LsQ3mA/exec";
 /* link spreadsheet master (opsional, untuk tombol "Buka spreadsheet" di Kelola data) */
  /* master artikel & foto diambil otomatis dari Katalog Produk (diupdate lewat admin Katalog) */
 const KATALOG_BASE = ["https://ecatalogue-store.github.io/product/", "https://raw.githubusercontent.com/ecatalogue-store/product/main/"];
@@ -5735,8 +5735,7 @@ const OPS_NAV = [
   { k: 'home', label: 'Beranda', icon: 'home' },
   { k: 'ops_approval', label: 'Approval', icon: 'approval' },
   { k: 'ops_task', label: 'Task', icon: 'task' },
-  { k: 'ops_info', label: 'Informasi', icon: 'info' },
-  { k: 'ops_ess', label: 'ESS Self Assessment', icon: 'task' }
+  { k: 'ops_info', label: 'Informasi', icon: 'info' }
 ];
 const isOps = pg => /^ops_/.test(pg || '');
 const hubName = c => (App.stores && App.stores[c] && (App.stores[c].alias || App.stores[c].name)) || ((App.hub && App.hub.stores || []).find(r => r[0] === c) || [])[1] || c;
@@ -5766,7 +5765,7 @@ const MENU_KW = { perf: 'ringkasan performance summary penjualan stok target har
 const MENU_GROUPS = [
   { k: 'g_sales', t: 'Penjualan', icon: 'area', ic: '📊', d: 'Omset, target, tim, promo & channel', secs: [['Pantau & laporan', ['omset', 'report', 'wbr']], ['Analisa penjualan', ['trend', 'growth', 'pica']], ['Tim & member', ['ra', 'eac']], ['Promo & channel', ['juknis', 'promo', 'omni']]] },
   { k: 'g_stock', t: 'Stok & Produk', icon: 'produk', ic: '📦', d: 'Produk, kelola stok, display & opname', secs: [['Produk', ['produk', 'pareto', 'health', 'ssr', 'lost']], ['Kelola stok', ['transfer', 'ro', 'promostock']], ['Display & opname', ['detention', 'bc']], ['Bin SA', ['satr', 'sabo']]] },
-  { k: 'g_ops', t: 'Operasional', icon: 'task', ic: '📋', d: 'Task, approval, informasi & ESS', secs: [['Tugas harian', ['ops_task', 'ops_approval']], ['Info & briefing', ['ops_info', 'ops_ess']], ['Link kerja', ['links']]] },
+  { k: 'g_ops', t: 'Operasional', icon: 'task', ic: '📋', d: 'Task, approval & informasi', secs: [['Tugas harian', ['ops_task', 'ops_approval']], ['Info & briefing', ['ops_info']], ['Link kerja', ['links']]] },
   { k: 'g_admin', t: 'Admin', icon: 'admin', ic: '⚙️', d: 'Kelola data & pengaturan', admin: 1, secs: [['Data & pengaturan', ['admin', 'settings']], ['Kerja BM', ['bm_target', 'bm_dinas']]] }
 ];
 const menuInfo = k => { const n = NAV.flatMap(g => g.items || []).find(i => i[0] === k); if (n) return { k, l: n[1], d: n[2] }; const x = MENU_EXTRA[k]; return x ? { k, l: x[0], d: x[1] } : null; };
@@ -5774,8 +5773,8 @@ const menuGroups = () => MENU_GROUPS.filter(g => !g.admin || App.admin);
 const groupOf = pg => { if (pg === 'toko' || pg === 'stok' || pg === 'area') pg = pg === 'stok' ? 'transfer' : 'report'; return MENU_GROUPS.find(g => g.secs.some(x => x[1].includes(pg))) || null; };
 const secOf = pg => { const g = groupOf(pg === 'toko' || pg === 'area' ? 'report' : pg); return g ? (g.secs.find(x => x[1].includes(pg === 'toko' || pg === 'area' ? 'report' : pg)) || [''])[0] : ''; };
 const groupBadge = g => g.secs.reduce((a, x) => a + x[1].reduce((b, k) => b + menuBadge(k), 0), 0);
-const QUICK_MENU = { toko: ['omset', 'report', 'ra', 'ops_task', 'ops_approval', 'ops_ess', 'juknis', 'lost'], ic: ['produk', 'transfer', 'ro', 'detention', 'bc', 'health', 'satr', 'admin'], other: ['report', 'omset', 'ra', 'pica', 'ops_approval', 'ops_task', 'transfer', 'omni'] };
-const menuOk = k => !(BM_ONLY.includes(k) && !App.superAdmin) && !((App.user || {}).role === 'ic' && !IC_MENUS.includes(k));
+const QUICK_MENU = { toko: ['omset', 'report', 'ra', 'ops_task', 'ops_approval', 'ops_info', 'juknis', 'lost'], ic: ['produk', 'transfer', 'ro', 'detention', 'bc', 'health', 'satr', 'admin'], other: ['report', 'omset', 'ra', 'pica', 'ops_approval', 'ops_task', 'transfer', 'omni'] };
+const menuOk = k => k !== 'ops_ess' && !(BM_ONLY.includes(k) && !App.superAdmin) && !((App.user || {}).role === 'ic' && !IC_MENUS.includes(k));
 function menuCatalog() {
   return menuGroups().map(g => ({ k: g.k, t: g.t, ic: g.ic, d: g.d, secs: g.secs.map(([st, ks]) => [st, ks.filter(menuOk).map(menuInfo).filter(Boolean)]).filter(x => x[1].length), items: g.secs.flatMap(x => x[1]).filter(menuOk).map(menuInfo).filter(Boolean) })).filter(g => g.items.length);
 }
@@ -9859,7 +9858,7 @@ document.addEventListener('click', e => { if (e.target && e.target.id === 'lgGo2
 /* jalankan setelah SEMUA script halaman (termasuk modul ESS di bawah) selesai dimuat, supaya tidak ada fungsi yang belum terdefinisi */
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 </script>
-<script src="ess-data.js"></script>
+<script>/* REG 01: menu ESS Self Assessment dihapus */ var ESS_J = [];</script>
 <style>
 .ess-chip{display:inline-flex;gap:6px;align-items:center;background:#EEF2FB;border-radius:999px;padding:3px 6px 3px 10px;margin:3px;font-size:12.5px}.ess-chip button{border:0;background:#CBD5E1;border-radius:50%;width:18px;height:18px;line-height:16px;cursor:pointer}
 .ess-ic{border:0;background:none;cursor:pointer;font-size:15px;padding:2px 6px}
