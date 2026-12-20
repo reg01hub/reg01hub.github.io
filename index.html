@@ -5589,7 +5589,7 @@ function uploadChecklist() {
         { n: 'List Artikel Promo (DCNP/SMDS)', pic: 'IC', d: 'awal bulan + tambahan / update diskon di tengah bulan', s: MI.promo ? (MI.promo.month >= m ? 'ok' : 'warn') : 'bad', extra: MI.promo ? fmtMonth(MI.promo.month) + ' · artikel-warna SMDS ' + fmtN(MI.promo.smds) + ' · DCNP ' + fmtN(MI.promo.dcnp) + up(MI.promo) : 'belum diupload' }];
     })()
   ];
-  const yearly = [{ n: 'Sales harian tahun lalu', d: 'Report Daily Sales (sekali setahun, untuk Growth)', s: 'info' }];
+  const yearly = []; /* REG 01: sales tahun lalu diambil dari Item DSR tahun tersebut, tidak perlu upload Report Daily Sales */
   const icon = { ok: '✅', warn: '⚠️', bad: '❌', info: 'ℹ️' };
   const PIC = { IC: 'Inventory Control', AD: 'Admin' }, pf = App.ui.ckPic || '', picOf = x => x.pic || 'AD';
   const item = x => `<li class="ck ${x.s}"><span class="ic">${icon[x.s]}</span><div><b>${esc(x.n)} <span class="pic ${picOf(x).toLowerCase()}" title="Diupload oleh ${PIC[picOf(x)]}">${picOf(x) === 'IC' ? 'IC' : 'Admin'}</span></b><span class="small muted">${esc(x.d)}</span>${x.due ? `<span class="small muted">${dueTxt(x.due)}</span>` : ''}${x.last !== undefined ? `<span class="small">Terakhir: ${ageTxt(x.last)}</span>` : ''}${x.extra ? `<span class="small">${esc(x.extra)}</span>` : ''}</div></li>`;
