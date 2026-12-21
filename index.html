@@ -3202,6 +3202,7 @@ function lockScopedSelects(view) {
 }
 function setHead(t, sub) { if (scopeOn() && !String(t).includes(sName(App.ui.scope))) t += ' · ' + sName(App.ui.scope); else if (!scopeOn() && stPick().length > 1) t += ' · ' + stPick().length + ' toko dipilih'; $('#pageTitle').textContent = t; $('#pageSub').textContent = sub || ''; const tt = $('#tbTitle'); if (tt) tt.textContent = t; }
 function render() {
+  document.body.classList.toggle('is-home', App.page === 'home');
   destroyCharts(); App.tables = {}; document.body.dataset.pg = App.page || '';
   { const pk = stPick().join(','); if (App.cache._pk !== pk) { App.cache._pk = pk; App.cache.tr = null; App.cache.ro = null; App.cache.health = null; } }
   if (App.booted) syncHash(false);
@@ -5989,7 +5990,8 @@ function menuBadge(k) {
   return 0;
 }
 const recentMenus = () => { try { return JSON.parse(LS.get('hub_recent') || '[]').filter(k => menuFind(k)); } catch (e) { return []; } };
-function pushRecent(k) { const r = recentMenus().filter(x => x !== k); r.unshift(k); LS.set('hub_recent', JSON.stringify(r.slice(0, 5))); }
+function pushRecent(k) { const r = recentMenus().filter(x => x !== k); r.unshift(k); LS.set('hub_recent', JSON.stringify(r.slice(0, 5)));
+  if (k !== 'home') { let F = {}; try { F = JSON.parse(LS.get('hub_freq') || '{}') || {}; } catch (e) { } F[k] = (F[k] || 0) + 1; LS.set('hub_freq', JSON.stringify(F)); } }
 const mTile = x => { const b = menuBadge(x.k); return `<button class="mtile" data-menu="${x.k}"><span class="ic">${MENU_IC[x.k] || '•'}</span><b>${esc(x.l)}</b><small>${esc(x.d || '')}</small>${b ? `<span class="bd">${b}</span>` : ''}</button>`; };
 const mRow = x => { const b = menuBadge(x.k); return `<button class="mitem" data-menu="${x.k}"><span class="ic">${MENU_IC[x.k] || '•'}</span><span><b>${esc(x.l)}</b><small>${esc(x.d || '')}</small></span>${b ? `<span class="bd">${b}</span>` : ''}</button>`; };
 function menuBody(q) {
@@ -6038,17 +6040,142 @@ async function openMenu(k) {
   if (!App.storeLoaded) { App.page = k; App.storeLoaded = true; syncHash(true); renderNav(); window.scrollTo(0, 0); await boot(); return; }
   go(k);
 }
-function pageHome(view) {
-  const me = App.user || {}, nm = (me.name || '').split(' ')[0];
-  setHead('REG 01 Hub', 'Pilih menu yang ingin dibuka');
-  view.innerHTML = `<div class="stack">
-    <section class="home-hero"><div><h2>Halo${nm ? ', ' + esc(nm) : ''} 👋</h2><p>${me.role === 'toko' && me.store ? 'Toko ' + esc(me.store) + ' · ' : ''}Semua menu Store Management & Operational Hub ada di satu tempat.</p></div>
-      <button class="home-search" data-menupal="1">🔍 <span>Cari menu… (mis. omset, stok, task)</span></button></section>
-    <button class="home-perf" data-menu="perf"><span class="ic">📊</span><span><b>Ringkasan Performance</b><small>${me.role === 'toko' ? 'Pencapaian toko hari ini, target harian, saran tindakan & stok' : 'Pencapaian area & semua toko, target harian, saran tindakan & stok'}</small></span><span class="go">Buka →</span></button>
-    <div id="homeBody">${menuBody('')}</div>
-  </div>`;
-  if (!App.hub) loadHub().then(() => { if (App.page === 'home') { const b = $('#homeBody'); if (b) b.innerHTML = menuBody(''); } }).catch(() => { });
+/* ================= Beranda: papan pagi (status data · kondisi hari ini · perlu tindakan · menu cepat · ulasan) ================= */
+function hmQuick() {
+  let F = {}; try { F = JSON.parse(LS.get('hub_freq') || '{}') || {}; } catch (e) { }
+  const def = QUICK_MENU[storeAcct(App.user) ? 'toko' : (App.user || {}).role === 'ic' ? 'ic' : 'other'];
+  const L = [...Object.keys(F).sort((a, b) => F[b] - F[a]), ...def].filter((k, i, A) => A.indexOf(k) === i && k !== 'home' && menuFind(k) && menuOk(k));
+  return L.slice(0, 6).map(menuFind);
 }
+async function hmLoadSales() {
+  if (App.storeLoaded || App._hmBusy) return; App._hmBusy = true;
+  try { await loadAll({ cached: true }); App.storeLoaded = true;
+    { const sv = LS.get('dash_scope'), bf = LS.get('dash_brf'); if (!brLock() && bf && BRANCHES.includes(bf) && !(sv && sv.startsWith('store:'))) App.ui.brF = bf; }
+    if (App.fromCache) setTimeout(bgRefresh, 400); loadMaster();
+  } catch (e) { App._hmErr = errMsg(e); }
+  App._hmBusy = false; hmPaint();
+}
+function hmKpi() {
+  const me = App.user || {};
+  if (me.role === 'ic') return '';
+  if (!App.storeLoaded) { hmLoadSales(); return `<div class="hm-kpis">${'<div class="hm-k sk"></div>'.repeat(3)}</div>`; }
+  const D = repLast(); if (!D) return '<div class="note">Belum ada data penjualan. Upload Item DSR di Kelola data.</div>';
+  const m = D.slice(0, 7);
+  if (!App.loaded.has(m) && App.index.sales[m]) { ensureMonths(D, D).then(hmPaint, () => { }); return `<div class="hm-kpis">${'<div class="hm-k sk"></div>'.repeat(3)}</div>`; }
+  let R; try { R = reportData(D, SET().defaultValue || 'g'); } catch (e) { return ''; }
+  const own = me.role === 'toko' && me.store ? me.store : '', br = me.role === 'sh' && me.store ? sBr(me.store) : '';
+  const rows = own ? R.rows.filter(r => r.c === own) : br ? R.rows.filter(r => sBr(r.c) === br) : R.rows;
+  if (!rows.length) return '';
+  const t = sumRows(rows), day = +D.slice(8), left = Math.max(0, dim(m) - day), rem = Math.max(0, (t.T || 0) - (t.cs || 0));
+  const lbl = own ? 'Toko ' + sName(own) : br ? 'Branch ' + br : 'Regional 01';
+  const cc = a => ({ g: 'g', y: 'y', r: 'r' })[stCls(a)] || '';
+  let side = '';
+  if (!own && !br && bvMulti()) {
+    const G = bvGroups(R.rows).map(g => ({ b: g.b, a: sumRows(g.rows).cAch })).sort((x, y) => (y.a ?? -1) - (x.a ?? -1));
+    side = `<button class="hm-k hm-rank" data-menu="report"><span>Peringkat branch · Ach kumulatif</span>${G.map((g, i) => `<div class="hm-rr"><i>#${i + 1}</i><b>${esc(g.b)}</b><span class="hm-rb"><em class="${cc(g.a)}" style="width:${Math.min(100, Math.max(2, (g.a || 0) * 100)).toFixed(1)}%"></em></span><strong class="${cc(g.a)}">${fmtPct(g.a, 1)}</strong></div>`).join('')}</button>`;
+  } else if (own) {
+    const B = R.rows.filter(r => sBr(r.c) === sBr(own)).sort((a, b) => (b.cAch ?? -1) - (a.cAch ?? -1)), i = B.findIndex(r => r.c === own);
+    side = `<button class="hm-k" data-menu="report"><span>Peringkat di ${esc(sBr(own) || 'branch')}</span><b>#${i + 1} <small>dari ${B.length} toko</small></b><small>urut Ach kumulatif</small></button>`;
+  } else {
+    const B = rows.slice().sort((a, b) => (b.cAch ?? -1) - (a.cAch ?? -1));
+    side = `<button class="hm-k" data-menu="report"><span>Toko di ${esc(br || 'area')}</span><div class="hm-tl"><div>▲ ${B.slice(0, 2).map(r => esc(bvShort(r.c)) + ' <em>' + fmtPct(r.cAch, 0) + '</em>').join(' · ')}</div><div class="dn">▼ ${B.slice(-2).reverse().map(r => esc(bvShort(r.c)) + ' <em>' + fmtPct(r.cAch, 0) + '</em>').join(' · ')}</div></div></button>`;
+  }
+  return `<div class="hm-sec-h"><h3>📈 Kondisi ${esc(lbl)}</h3><span class="small muted">penjualan s/d ${esc(fmtDate(D))} · klik untuk detail</span></div>
+  <div class="hm-kpis">
+    <button class="hm-k" data-menu="perf"><span>Ach kumulatif 1–${day} ${MON[+m.slice(5) - 1]}</span><b class="${cc(t.cAch)}">${fmtPct(t.cAch, 1)}</b><div class="bv-bar"><i class="${cc(t.cAch)}" style="width:${Math.min(100, (t.cAch || 0) * 100).toFixed(1)}%"></i></div><small>${fmtRpS(t.cs)} dari ${fmtRpS(t.cT)}</small></button>
+    <button class="hm-k" data-menu="report"><span>Sales ${esc(fmtDateS(D))}</span><b class="${cc(t.dAch)}">${fmtPct(t.dAch, 1)}</b><small>${fmtRpS(t.ds)} dari target ${fmtRpS(t.dT)}</small></button>
+    <button class="hm-k" data-menu="perf"><span>Kejar target bulan ini</span><b>${left ? fmtRpS(rem / left) : rem ? fmtRpS(rem) : '✓'}<small>${left ? ' / hari' : ''}</small></b><small>${rem ? 'sisa ' + fmtRpS(rem) + ' · ' + left + ' hari lagi' : 'target bulan sudah tercapai 🎉'}</small></button>
+    ${side}
+  </div>`;
+}
+function hmActs() {
+  const me = App.user || {}, A = [], adm = App.admin || ADMIN_ROLES.includes(me.role);
+  if (App.hub) {
+    const ap = menuBadge('ops_approval'), tk = menuBadge('ops_task'), inf = menuBadge('ops_info');
+    if (ap) A.push(['✅', App.admin ? `${ap} approval menunggu keputusan` : `${ap} approval perlu direvisi`, 'Buka Approval', 'ops_approval', 'or']);
+    if (tk) A.push(['📋', storeAcct(me) ? `${tk} task toko belum selesai` : `${tk} task sudah lewat batas waktu`, 'Buka Task', 'ops_task', 'or']);
+    if (inf) A.push(['📢', `${inf} informasi baru dari HO`, 'Baca Informasi', 'ops_info', '']);
+  }
+  if (adm && App.storeLoaded) {
+    const today = todayISO(), cm = today.slice(0, 7);
+    if (App.lastDate && dayDiff(App.lastDate, today) > 1) A.push(['📤', `Item DSR baru sampai ${fmtDateS(App.lastDate)}`, 'Upload di Kelola data', 'admin', 'or']);
+    if (App.targets && !Object.keys(App.targets[cm] || {}).length) A.push(['🎯', `Target toko ${fmtMonth(cm)} belum diupload`, 'Upload di Kelola data', 'admin', 'or']);
+    if (App.raTgt) { const R = App.raTgt[cm] || {}, has = new Set(Object.values(R).map(x => sBr(x.c))), miss = BRANCHES.filter(b => !has.has(b) && storeCodes().some(c => sBr(c) === b)); if (miss.length) A.push(['🧑‍💼', `Target RA belum diupload: ${miss.join(', ')}`, 'Lihat checklist', 'admin', '']); }
+  }
+  if (App.superAdmin && App.pendingUsers) A.push(['👤', `${App.pendingUsers} akun baru menunggu persetujuan`, 'Kelola akun', 'admin', 'or']);
+  const head = `<div class="hm-sec-h"><h3>🔔 Perlu tindakan</h3>${!App.hub ? '<span class="small muted">memeriksa…</span>' : ''}</div>`;
+  if (!A.length) return head + (App.hub ? '<div class="hm-ok">✅ <b>Semua beres hari ini.</b> <span class="muted">Tidak ada approval, task, atau upload yang tertunda.</span></div>' : '<div class="hm-act sk"></div>');
+  return head + `<div class="hm-acts">${A.map(([ic, t, go, k, tone]) => `<button class="hm-act ${tone}" data-menu="${k}"><span class="ic">${ic}</span><b>${esc(t)}</b><span class="go">${esc(go)} →</span></button>`).join('')}</div>`;
+}
+/* ---------- ulasan ---------- */
+const RV_LBL = ['', 'Kurang sekali', 'Kurang', 'Cukup', 'Bagus', 'Sangat bagus'], RV_TY = { apresiasi: ['👏', 'Apresiasi'], saran: ['💡', 'Saran'], masukan: ['🛠️', 'Masukan'] };
+const rvStars = (n, cls) => `<span class="rv-st ${cls || ''}">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= Math.round(n) ? 'on' : ''}">★</i>`).join('')}</span>`;
+async function rvLoad(force) { if (App.rv && !force) return App.rv; try { App.rv = await api('reviews'); } catch (e) { App.rv = { err: errMsg(e) }; } if (App.page === 'home') hmPaint('rev'); return App.rv; }
+function hmRev() {
+  const V = App.rv; if (!V) { rvLoad(); return '<div class="hm-sec-h"><h3>💬 Ulasan pengguna</h3></div><div class="hm-act sk"></div>'; }
+  if (V.err) return `<div class="hm-sec-h"><h3>💬 Ulasan pengguna</h3></div><p class="small muted">Ulasan belum bisa dimuat (${esc(V.err)}). Pastikan Code.gs versi terbaru sudah di-deploy.</p>`;
+  const U = App.ui, mine = V.mine || null; if (U.rvS == null) { U.rvS = mine ? mine.r : 0; U.rvT = mine ? mine.ty : 'apresiasi'; U.rvX = mine ? mine.t : ''; }
+  const mx = Math.max(1, ...V.dist), all = !!U.rvAll, L = (V.list || []).slice(0, all ? 300 : 6);
+  const ago = iso => { const d = Math.floor((Date.now() - new Date(iso)) / 864e5); return d <= 0 ? 'hari ini' : d === 1 ? 'kemarin' : d < 30 ? d + ' hari lalu' : fmtDateS(iso.slice(0, 10)); };
+  return `<div class="hm-sec-h"><h3>💬 Ulasan pengguna</h3><span class="small muted">bintang, saran, masukan & apresiasi untuk REG 01 Hub</span></div>
+  <div class="rv-top">
+    <div class="rv-sum"><b>${V.avg == null ? '–' : V.avg.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</b>${rvStars(V.avg || 0, 'lg')}<small>${V.n ? 'dari ' + fmtN(V.n) + ' ulasan' : 'belum ada ulasan'}</small></div>
+    <div class="rv-dist">${[5, 4, 3, 2, 1].map(i => `<div><span>${i} ★</span><i><em style="width:${(V.dist[i - 1] / mx * 100).toFixed(0)}%"></em></i><small>${V.dist[i - 1]}</small></div>`).join('')}</div>
+    <div class="rv-form">
+      <b class="rv-q">${mine ? 'Perbarui ulasan Anda' : 'Bagaimana pengalaman Anda memakai REG 01 Hub?'}</b>
+      <div class="rv-pick" role="radiogroup" aria-label="Pilih bintang">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-rvs="${i}" class="${i <= U.rvS ? 'on' : ''}" aria-label="${i} bintang">★</button>`).join('')}<span class="rv-lbl">${U.rvS ? RV_LBL[U.rvS] : 'Pilih bintang'}</span></div>
+      <div class="seg rv-ty">${Object.entries(RV_TY).map(([k, [ic, l]]) => `<button type="button" data-rvt="${k}" class="${U.rvT === k ? 'on' : ''}">${ic} ${l}</button>`).join('')}</div>
+      <textarea id="rvTxt" class="inp" maxlength="400" rows="3" placeholder="${U.rvT === 'apresiasi' ? 'Fitur apa yang paling membantu pekerjaan Anda?' : U.rvT === 'saran' ? 'Fitur atau tampilan apa yang sebaiknya ditambah?' : 'Apa yang kurang, membingungkan, atau error?'}">${esc(U.rvX || '')}</textarea>
+      <div class="rv-go"><small class="muted">Satu akun satu ulasan · kirim lagi untuk memperbarui</small><button class="btn primary" id="rvGo">${mine ? 'Perbarui ulasan' : 'Kirim ulasan'}</button></div>
+    </div>
+  </div>
+  ${L.length ? `<div class="rv-list">${L.map(r => `<div class="rv-it${r.hid ? ' hid' : ''}"><div class="rv-av">${esc((r.name || r.u || '?').trim().charAt(0).toUpperCase())}</div><div class="rv-bd">
+      <div class="rv-h"><b>${esc(r.name || r.u)}</b><span class="muted small">${esc([r.job || ROLE_LABEL[r.role] || '', r.store ? r.store + ' ' + (sName(r.store) || '') : ''].filter(Boolean).join(' · '))}</span></div>
+      <div class="rv-m">${rvStars(r.r)}<span class="rv-tag ${r.ty}">${(RV_TY[r.ty] || RV_TY.apresiasi)[0]} ${(RV_TY[r.ty] || RV_TY.apresiasi)[1]}</span><span class="muted small">${esc(ago(r.at))}</span>${App.superAdmin ? ` <a href="#" class="small" data-rvhide="${esc(r.id)}|${r.hid ? 0 : 1}">${r.hid ? 'tampilkan' : 'sembunyikan'}</a> · <a href="#" class="small" style="color:var(--bad)" data-rvdel="${esc(r.id)}">hapus</a>` : ''}</div>
+      ${r.t ? `<p>${esc(r.t)}</p>` : ''}</div></div>`).join('')}</div>
+    ${(V.list || []).length > 6 ? `<button class="btn" data-rvall="1" style="align-self:center">${all ? 'Tampilkan lebih sedikit' : 'Lihat semua ulasan (' + V.list.length + ')'}</button>` : ''}` : '<p class="small muted" style="margin:4px 0 0">Jadilah yang pertama memberi ulasan 🙌</p>'}`;
+}
+function hmPaint(part) {
+  if (App.page !== 'home') return;
+  const set = (id, h) => { const el = $('#' + id); if (el) el.innerHTML = h; };
+  if (!part || part === 'kpi') { const h = hmKpi(), el = $('#hmKpi'); if (el) { el.innerHTML = h; el.hidden = !h; } }
+  if (!part || part === 'act') set('hmAct', hmActs());
+  if (!part || part === 'rev') { const tx = $('#rvTxt'); if (tx) App.ui.rvX = tx.value; set('hmRev', hmRev()); }
+  if (!part || part === 'quick') set('hmQuick', hmQuickHtml());
+  { const st = $('#hmStatus'); if (st) st.innerHTML = hmStatus(); }
+}
+const hmQuickHtml = () => `<div class="hm-sec-h"><h3>⭐ Menu cepat</h3><span class="small muted">menyesuaikan menu yang paling sering Anda buka</span><span style="flex:1"></span><button class="btn sm" data-menupal="1">🔍 Semua menu</button></div><div class="mtiles hm-q">${hmQuick().map(mTile).join('')}</div>`;
+const hmStatus = () => App.lastDate ? `<span>🧾 Penjualan s/d <b>${esc(fmtDateS(App.lastDate))}</b></span>` : (App.storeLoaded ? '<span>🧾 Belum ada data penjualan</span>' : '<span>🧾 Memeriksa data…</span>');
+function pageHome(view) {
+  const me = App.user || {}, nm = (me.name || '').split(' ')[0], h = +new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'Asia/Jakarta' });
+  const sal = h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam', d = new Date();
+  setHead('Beranda', '');
+  view.innerHTML = `<div class="stack hm">
+    <section class="hm-hero"><div><h2>${sal}${nm ? ', ' + esc(nm) : ''} 👋</h2><p>${DOW[d.getDay()]}, ${esc(fmtDate(todayISO()))} · ${esc(ROLE_LABEL[me.role] || me.job || '')}${me.store ? ' · ' + esc(me.store + ' ' + (sName(me.store) || '')) : ''}</p></div>
+      <div class="hm-status" id="hmStatus">${hmStatus()}</div></section>
+    <section class="card hm-card" id="hmKpi"></section>
+    <section class="card hm-card" id="hmAct"></section>
+    <section class="card hm-card" id="hmQuick"></section>
+    <section class="card hm-card hm-rev" id="hmRev"></section>
+  </div>`;
+  hmPaint();
+  if (!App.hub) loadHub().then(() => hmPaint('act'), () => { });
+}
+document.addEventListener('click', e => {
+  const t = e.target; if (!t || !t.closest || App.page !== 'home') return;
+  const U = App.ui, sv = () => { const tx = $('#rvTxt'); if (tx) U.rvX = tx.value; };
+  const s = t.closest('[data-rvs]'); if (s) { sv(); U.rvS = +s.dataset.rvs; hmPaint('rev'); return; }
+  const y = t.closest('[data-rvt]'); if (y) { sv(); U.rvT = y.dataset.rvt; hmPaint('rev'); return; }
+  if (t.closest('[data-rvall]')) { sv(); U.rvAll = !U.rvAll; hmPaint('rev'); return; }
+  const dl = t.closest('[data-rvdel]'); if (dl) { e.preventDefault(); if (!confirm('Hapus ulasan ini?')) return; apiPost({ a: 'reviewDel', id: dl.dataset.rvdel }).then(r => { App.rv = Object.assign(App.rv || {}, r); hmPaint('rev'); }, er => toast(errMsg(er))); return; }
+  const hd = t.closest('[data-rvhide]'); if (hd) { e.preventDefault(); const [id, v] = hd.dataset.rvhide.split('|'); apiPost({ a: 'reviewHide', id, hid: v === '1' }).then(r => { App.rv = Object.assign(App.rv || {}, r); hmPaint('rev'); }, er => toast(errMsg(er))); return; }
+  if (t.id === 'rvGo') {
+    sv(); if (!U.rvS) { toast('Pilih dulu 1–5 bintang ⭐'); return; }
+    if (U.rvS <= 3 && !String(U.rvX || '').trim()) { toast('Ceritakan sedikit apa yang perlu diperbaiki 🙏'); const tx = $('#rvTxt'); if (tx) tx.focus(); return; }
+    t.disabled = true; t.textContent = 'Mengirim…';
+    apiPost({ a: 'review', r: U.rvS, ty: U.rvT, t: U.rvX || '' }).then(r => { App.rv = Object.assign(App.rv || {}, r); U.rvS = null; hmPaint('rev'); toast('Terima kasih atas ulasannya 🙏'); }, er => { toast(errMsg(er)); t.disabled = false; t.textContent = 'Kirim ulasan'; });
+  }
+});
 async function enterHub(which) {
   if (which === 'store') { App.mode = 'store'; App.page = 'report'; if (!App.storeLoaded) { syncHash(true); renderNav(); App.storeLoaded = true; await boot(); } else { go('report'); } return; }
   App.mode = 'ops'; App.page = 'ops_approval'; syncHash(true);
@@ -10342,6 +10469,62 @@ tr.bv-b .bv-car{display:inline-block;width:14px;color:var(--orange)}
 tr.bv-b small{display:block;font-weight:600;color:var(--muted)!important;font-size:11.5px}
 tr.bv-b td.nm,tr.bv-b td:first-child{font-size:14px}
 tr.bv-st td:first-child{box-shadow:inset 3px 0 0 #C9D5F5}
+/* ===== Beranda ===== */
+.hm{gap:14px}
+body.is-home .phead{display:none}
+.rv-sum small{display:block;margin-top:2px}
+.hm-q{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+@media (max-width:1200px){.hm-q{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+
+.hm-hero{background:linear-gradient(135deg,#0B1B4A,#0F3192 55%,#1B47C2);color:#fff;border-radius:18px;padding:20px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;position:relative;overflow:hidden}
+.hm-hero::after{content:"";position:absolute;right:-60px;top:-80px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(255,122,69,.35),transparent 65%)}
+.hm-hero h2{margin:0;font-size:24px;letter-spacing:-.01em}.hm-hero p{margin:4px 0 0;opacity:.85;font-size:13.5px}
+.hm-status{display:flex;gap:8px;flex-wrap:wrap;position:relative;z-index:1}.hm-status span{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:6px 12px;font-size:12.5px}
+.hm-card{padding:16px 18px}
+.hm-card[hidden]{display:none}
+.hm-sec-h{display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap;margin-bottom:12px}.hm-sec-h h3{margin:0;font-size:16px;color:var(--navy)}
+.hm-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.hm-k{all:unset;box-sizing:border-box;cursor:pointer;background:#F6F8FD;border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:3px;transition:transform .15s,box-shadow .15s,border-color .15s;min-height:112px}
+.hm-k:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(15,49,146,.10);border-color:#9DB2EC}
+.hm-k>span{font-size:12.5px;color:var(--muted);font-weight:600}.hm-k>b{font-size:30px;font-weight:800;line-height:1.15;color:var(--ink)}.hm-k>b small{font-size:13px;font-weight:600;color:var(--muted)}.hm-k>small{font-size:12.5px;color:var(--muted)}
+.hm-k b.g,.hm-k strong.g{color:var(--ok)}.hm-k b.y,.hm-k strong.y{color:#B7791F}.hm-k b.r,.hm-k strong.r{color:var(--bad)}
+.hm-k.sk,.hm-act.sk{min-height:112px;background:linear-gradient(90deg,#F1F4FA 25%,#E6EBF5 50%,#F1F4FA 75%);background-size:200% 100%;animation:hmSk 1.2s linear infinite;border:0}
+.hm-act.sk{min-height:52px;border-radius:12px}
+@keyframes hmSk{to{background-position:-200% 0}}
+.hm-rr{display:grid;grid-template-columns:24px 52px 1fr 50px;align-items:center;gap:6px;font-size:13px}.hm-rr i{font-style:normal;color:var(--muted);font-weight:700}.hm-rr b{color:var(--navy)}.hm-rr strong{text-align:right;font-weight:800}
+.hm-rb{height:6px;background:#E3E8F4;border-radius:6px;overflow:hidden}.hm-rb em{display:block;height:100%;background:var(--navy);border-radius:6px}.hm-rb em.g{background:var(--ok)}.hm-rb em.y{background:#E0A526}.hm-rb em.r{background:var(--bad)}
+.hm-tl{font-size:12.5px;line-height:1.6;margin-top:4px}.hm-tl em{font-style:normal;color:var(--muted);font-weight:700}.hm-tl .dn{color:var(--bad)}
+.hm-acts{display:grid;gap:8px}
+.hm-act{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:#F6F8FD;border:1px solid var(--line);transition:background .15s}
+.hm-act:hover{background:#EDF2FC}.hm-act.or{background:#FFF5EE;border-color:#FBD5BF}.hm-act.or:hover{background:#FFEDE1}
+.hm-act .ic{font-size:20px}.hm-act b{flex:1;font-size:14px;color:var(--ink)}.hm-act .go{font-size:12.5px;font-weight:700;color:var(--navy);white-space:nowrap}
+.hm-ok{background:#ECF8F2;border:1px solid #BFE6D3;border-radius:12px;padding:12px 14px;font-size:14px}
+.hm-q{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.rv-top{display:grid;grid-template-columns:150px minmax(160px,220px) 1fr;gap:18px;align-items:start}
+@media (max-width:900px){.rv-top{grid-template-columns:1fr 1fr}.rv-form{grid-column:1/-1}}
+.rv-sum{text-align:center;background:#F6F8FD;border-radius:14px;padding:14px 8px}.rv-sum>b{display:block;font-size:40px;font-weight:800;color:var(--navy);line-height:1}.rv-sum small{color:var(--muted);font-size:12px}
+.rv-st i{font-style:normal;color:#D5DBE8;font-size:14px;letter-spacing:1px}.rv-st i.on{color:#F5A524}.rv-st.lg i{font-size:19px}
+.rv-dist{display:grid;gap:5px;font-size:12px}.rv-dist div{display:grid;grid-template-columns:28px 1fr 22px;align-items:center;gap:6px}.rv-dist i{height:7px;background:#E7EBF4;border-radius:7px;overflow:hidden}.rv-dist em{display:block;height:100%;background:#F5A524;border-radius:7px}.rv-dist small{color:var(--muted);text-align:right}
+.rv-form{display:grid;gap:9px;background:#F6F8FD;border-radius:14px;padding:14px 16px}.rv-q{color:var(--navy);font-size:14px}
+.rv-pick{display:flex;align-items:center;gap:2px}.rv-pick button{all:unset;cursor:pointer;font-size:30px;line-height:1;color:#D5DBE8;transition:transform .12s,color .12s;padding:0 2px}.rv-pick button.on{color:#F5A524}.rv-pick button:hover{transform:scale(1.18)}
+.rv-lbl{margin-left:8px;font-size:13px;font-weight:700;color:var(--muted)}
+.rv-ty button{font-weight:700}
+.rv-form textarea{resize:vertical;min-height:70px;font:inherit}
+.rv-go{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.rv-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-top:16px}
+.rv-it{display:flex;gap:12px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface)}.rv-it.hid{opacity:.5}
+.rv-av{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,#0F3192,#2B59D9)}
+.rv-bd{min-width:0;flex:1}.rv-h{display:flex;flex-direction:column}.rv-h b{font-size:14px}.rv-m{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:3px 0}
+.rv-tag{font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 8px;background:#EEF2FC;color:var(--navy)}.rv-tag.saran{background:#FFF7E0;color:#8A5A00}.rv-tag.masukan{background:#FDECEC;color:#A12A2A}.rv-tag.apresiasi{background:#E8F6EF;color:#0B7A55}
+.rv-it p{margin:4px 0 0;font-size:13.5px;line-height:1.5;word-wrap:break-word}
+@media (max-width:640px){
+  .hm-q{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .hm-kpis{grid-template-columns:1fr 1fr;gap:8px}.hm-k{min-height:0;padding:11px 12px}.hm-k>b{font-size:22px}.hm-k>span,.hm-k>small{font-size:11.5px}
+  .hm-k.hm-rank{grid-column:1/-1}.hm-kpis>.hm-k:nth-child(3){grid-column:1/-1}
+  .hm-hero{padding:16px}.hm-hero h2{font-size:20px}.hm-card{padding:14px}
+  .rv-ty{display:grid!important;grid-template-columns:repeat(3,1fr)}.rv-ty button{padding:6px 4px;font-size:12px}
+  .rv-list{grid-template-columns:1fr}
+}
 th.brc-h{white-space:nowrap;cursor:pointer}
 .ck-brs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .ck-br{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#FDE8E8;color:#B42318;border:1px solid #F5C2C0}
