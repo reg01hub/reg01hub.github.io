@@ -80,8 +80,10 @@ img,svg,canvas{max-width:100%}
 .data-chip .scc{display:none}
 body{overflow-x:clip}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+/* tampilan desktop dibuat lebih ringkas (setara zoom browser 85%) */
+@media (min-width:1100px){html{--z:.85;zoom:.85}}
 body.shot,body.shot *{-webkit-text-size-adjust:none!important;text-size-adjust:none!important}
-#navFloat.nav-float{display:block!important;position:fixed!important;left:10px!important;right:10px!important;z-index:90;min-width:0!important;max-height:calc(100vh - 140px);overflow-y:auto}
+#navFloat.nav-float{display:block!important;position:fixed!important;left:10px!important;right:10px!important;z-index:90;min-width:0!important;max-height:calc(calc(100vh / var(--z,1)) - 140px);overflow-y:auto}
 .nav-float button{background:none;border:0;cursor:pointer;font-family:inherit}
 .nav-float button.on,.nav-float button:active{background:#EEF2FB}
 .nav{display:flex;flex-wrap:wrap;gap:2px;margin:0 -6px}
@@ -221,7 +223,7 @@ footer strong{color:var(--navy)}
 .bar-r b{font-family:var(--font-mono);font-size:12.5px;font-weight:600;text-align:right;white-space:nowrap}
 
 /* tables */
-.tbl-wrap{overflow:auto;max-height:min(75vh,calc(100vh - 170px));border:1px solid var(--line);border-radius:10px;background:var(--surface);overscroll-behavior:contain}
+.tbl-wrap{overflow:auto;max-height:min(75vh,calc(calc(100vh / var(--z,1)) - 170px));border:1px solid var(--line);border-radius:10px;background:var(--surface);overscroll-behavior:contain}
 .tbl th{z-index:2;box-shadow:0 1px 0 var(--navy)}
 table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .tbl th{background:var(--navy-tint);color:var(--navy);text-align:left;font-weight:700;font-size:12px;padding:11px 12px;border-bottom:2px solid var(--navy);white-space:nowrap;position:sticky;top:0;user-select:none}
@@ -337,7 +339,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .rp-tile b{flex:1;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:clamp(26px,3.2vw,36px);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--orange)}
 .rp-tile b.g{color:var(--ok)} .rp-tile b.y{color:var(--orange)} .rp-tile b.r{color:var(--bad)}
 @media (max-width:760px){.rp-top{grid-template-columns:1fr}}
-.rp-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px;max-height:min(75vh,calc(100vh - 170px));background:var(--surface);overscroll-behavior:contain}
+.rp-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px;max-height:min(75vh,calc(calc(100vh / var(--z,1)) - 170px));background:var(--surface);overscroll-behavior:contain}
 .heat{border-collapse:separate;border-spacing:2px;font-size:11px;font-family:var(--font-mono)}
 .heat th{font-weight:600;color:var(--muted);padding:2px 4px;text-align:center}
 .heat th.d{text-align:left;font-family:var(--font-body);color:var(--ink);font-weight:700;padding-right:8px}
@@ -419,7 +421,77 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .jk-ex-h{display:flex;align-items:center;gap:8px}.jk-ex-h .n{width:24px;height:24px;border-radius:50%;background:var(--jc);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex:none}.jk-ex-h b{flex:1;color:var(--jc)}
 .jk-ex p{margin:6px 0 0;font-size:13px}.jk-ex-r{display:flex;justify-content:space-between;gap:8px;background:var(--bg);border-radius:7px;padding:6px 8px;margin-top:6px;font-size:13px}.jk-ex-r b{color:var(--ok);white-space:nowrap}
 .jk-ex.no .jk-ex-r b{color:var(--muted)}
-body.locked > *:not(#authWall):not(.toast):not(#toast){display:none!important}
+body.locked > *:not(#authWall):not(#intro):not(.toast):not(#toast){display:none!important}
+/* ===== Intro animasi setiap website dibuka / di-refresh (klik untuk lewati) ===== */
+#intro{position:fixed;inset:0;z-index:1000;overflow:hidden;cursor:pointer;zoom:calc(1 / var(--z,1))}
+#intro .in-bg{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 45%,#1E47D8 0%,#1238C4 45%,#0C2794 100%);transition:opacity .55s ease}
+#intro .in-blob{position:absolute;width:60vmax;height:60vmax;border-radius:50%;filter:blur(70px);opacity:.45;animation:inBlob 6s ease-in-out infinite alternate}
+#intro .in-blob.b1{background:#2E6BFF;left:-20vmax;top:-25vmax}
+#intro .in-blob.b2{background:#5B3CFF;right:-25vmax;bottom:-30vmax;animation-delay:-3s;opacity:.35}
+#intro .in-blob.b3{background:#F63D00;width:26vmax;height:26vmax;right:8vmax;top:6vmax;opacity:.12;animation-duration:8s}
+@keyframes inBlob{from{transform:translate(0,0) scale(1)}to{transform:translate(6vmax,4vmax) scale(1.15)}}
+#intro .in-logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;z-index:3}
+#intro .in-markw{width:92px;height:92px;flex:none;position:relative;will-change:transform}
+#intro .in-mark{width:100%;height:100%;overflow:visible;display:block}
+#intro .in-spin{transform-box:view-box;transform-origin:32px 32px;animation:inSpin 1s cubic-bezier(.65,0,.25,1) 1.25s both}
+#intro .pA{transform-box:view-box;transform-origin:32px 32px;transform:translate(-170px,-120px) rotate(-160deg);opacity:0;animation:inPA 1s cubic-bezier(.2,.9,.25,1.05) .45s forwards}
+#intro .pB{transform-box:view-box;transform-origin:32px 32px;transform:translate(170px,120px) rotate(160deg);opacity:0;animation:inPA 1s cubic-bezier(.2,.9,.25,1.05) .6s forwards}
+#intro .in-0,#intro .in-1{stroke-dasharray:110;stroke-dashoffset:110}
+#intro .in-0{animation:inDraw .55s cubic-bezier(.6,0,.3,1) 2.15s forwards}
+#intro .in-1{animation:inDraw .45s cubic-bezier(.6,0,.3,1) 2.4s forwards}
+#intro .in-dot{transform-box:fill-box;transform-origin:center;transform:translateY(-60px) scale(0);animation:inDot .6s cubic-bezier(.3,1.7,.5,1) 2.7s forwards}
+#intro .in-ring{transform-box:fill-box;transform-origin:center;opacity:0;animation:inRing .9s ease-out 3.05s forwards}
+#intro .in-glow{position:absolute;inset:-30%;border-radius:40%;background:radial-gradient(circle,rgba(255,255,255,.35),transparent 65%);opacity:0;animation:inGlow 1.1s ease-out 1.4s forwards;z-index:-1}
+#intro .in-word{position:relative;overflow:hidden;white-space:nowrap;color:#fff;font:800 50px/1.1 'REG Brand','TT Commons Pro',var(--font-body);letter-spacing:-.02em;padding-left:22px;max-width:0;animation:inWord .7s cubic-bezier(.6,0,.2,1) 3.05s forwards}
+#intro .in-word b{display:inline-block;font-weight:800;opacity:0;transform:translateY(70%) rotate(8deg);animation:inLet .55s cubic-bezier(.2,.9,.3,1.2) forwards;animation-delay:calc(3.15s + var(--i) * 60ms)}
+#intro .in-word b.h{font-weight:500;opacity:0;color:rgba(255,255,255,.72)}
+#intro .in-word::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);animation:inShine .9s ease-in-out 4s forwards}
+#intro .in-sub{position:absolute;left:0;right:0;top:calc(100% + 16px);text-align:center;color:rgba(255,255,255,.75);font:600 13px/1 var(--font-body);letter-spacing:.32em;text-transform:uppercase;opacity:0;animation:inSub .8s ease 3.8s forwards}
+#intro .in-bar{position:absolute;left:50%;bottom:12vh;width:140px;height:3px;margin-left:-70px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden;z-index:3}
+#intro .in-bar i{position:absolute;inset:0;background:linear-gradient(90deg,#22D3EE,#fff,#FF7A45);transform:scaleX(0);transform-origin:left;animation:inBar 4.6s linear .2s forwards}
+#intro .in-wv{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;overflow:visible;transition:opacity .55s ease}
+#intro .in-wv g{transform-box:view-box;transform:translate(100%,100%)}
+#intro .in-wv .w1{animation:inSweep 1s cubic-bezier(.7,0,.25,1) 4.55s forwards}
+#intro .in-wv .w2{animation:inSweep 1s cubic-bezier(.7,0,.25,1) 4.68s forwards}
+#intro .in-wv .w3{animation:inSweep 1s cubic-bezier(.7,0,.25,1) 4.8s forwards}
+#intro .in-skip{position:absolute;bottom:22px;left:0;right:0;text-align:center;z-index:3;color:rgba(255,255,255,.5);font:600 12px var(--font-body);letter-spacing:.06em;transition:opacity .3s}
+#intro.out .in-bg,#intro.out .in-wv,#intro.out .in-skip,#intro.out .in-bar{opacity:0}
+#intro .in-word,#intro .in-sub{clip-path:inset(-20% -5% -20% -5%);transition:clip-path .45s cubic-bezier(.6,0,.3,1)}
+#intro.out .in-word,#intro.out .in-sub{clip-path:inset(-20% 105% -20% -5%)}
+#intro.gone{transition:opacity .35s;opacity:0}
+@keyframes inPA{60%{opacity:1}to{transform:none;opacity:1}}
+@keyframes inSpin{from{transform:rotate(0) scale(1)}55%{transform:rotate(200deg) scale(.86)}to{transform:rotate(360deg) scale(1)}}
+@keyframes inGlow{30%{opacity:1}to{opacity:0;transform:scale(1.4)}}
+@keyframes inDraw{to{stroke-dashoffset:0}}
+@keyframes inDot{to{transform:none}}
+@keyframes inRing{0%{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(5)}}
+@keyframes inWord{to{max-width:520px}}
+@keyframes inLet{to{opacity:1;transform:none}}
+@keyframes inShine{to{left:130%}}
+@keyframes inSub{from{opacity:0;letter-spacing:.6em}to{opacity:1;letter-spacing:.32em}}
+@keyframes inBar{to{transform:scaleX(1)}}
+@keyframes inSweep{to{transform:translate(-25%,-25%)}}
+@media (max-width:600px){#intro .in-markw{width:66px;height:66px}#intro .in-word{font-size:34px;padding-left:14px}#intro .in-sub{font-size:10px;letter-spacing:.22em}}
+@media (prefers-reduced-motion:reduce){#intro{display:none}}
+body.intro-on #authWall .auth-card{animation-play-state:paused}
+#intro .pA rect,#intro .pB rect{transition:fill .8s ease .1s}#intro .in-0,#intro .in-1{transition:stroke .8s ease .1s}
+#intro.to-navy .pA rect,#intro.to-navy .pB rect{fill:#0F3192}#intro.to-navy .in-0,#intro.to-navy .in-1{stroke:#fff}
+/* gelombang di halaman login (mengalir pelan, berubah bentuk saat pindah Masuk / Daftar akun) */
+#authWall{isolation:isolate}
+#authWall .aw-waves{position:fixed;left:0;right:0;top:0;height:62vh;z-index:-1;pointer-events:none;overflow:hidden}
+#authWall .aw-waves svg{width:100%;height:100%;display:block}
+#authWall .aw-waves .m{transform-box:view-box;transition:transform 1s cubic-bezier(.65,0,.25,1)}
+#authWall .aw-waves .d{animation:awDrift 9s ease-in-out infinite alternate}
+#authWall .aw-waves .m2 .d{animation-duration:11s;animation-delay:-3s}
+#authWall .aw-waves .m3 .d{animation-duration:13s;animation-delay:-6s}
+#authWall[data-mode="reg"] .aw-waves .m1{transform:translate(-6%,10%) scaleY(1.15)}
+#authWall[data-mode="reg"] .aw-waves .m2{transform:translate(8%,-6%) scaleY(.85)}
+#authWall[data-mode="reg"] .aw-waves .m3{transform:translate(-10%,14%) scaleY(1.25)}
+@keyframes awDrift{from{transform:translateX(-3%)}to{transform:translateX(3%)}}
+#authWall .auth-card{position:relative;animation:awCard .7s cubic-bezier(.2,.9,.3,1) both}
+#authWall.swap .auth-card{animation:awSwap .5s cubic-bezier(.2,.9,.3,1) both}
+@keyframes awCard{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+@keyframes awSwap{from{opacity:.4;transform:translateY(14px)}to{opacity:1;transform:none}}
 #authWall{position:fixed;inset:0;z-index:200;overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px 24px;background:linear-gradient(160deg,#0B1B4A 0%,#0F3192 55%,#1B47C2 100%)}
 .auth-card{width:min(420px,100%);background:#fff;border-radius:18px;padding:24px 22px;box-shadow:0 24px 60px rgba(0,0,0,.35);border-top:5px solid var(--orange)}
 .auth-brand{display:flex;align-items:center;gap:12px}.auth-brand img{height:30px}.auth-brand b{display:block;color:var(--navy);font-size:16px}.auth-brand span{font-size:12px;color:var(--muted)}
@@ -960,7 +1032,7 @@ body.sb-on .sb{display:flex}
 
 /* ---------- area kanan (top bar + konten) ---------- */
 body.sb-on .shell{margin-left:var(--sbw)}
-.shell{min-height:100vh;display:flex;flex-direction:column;min-width:0}
+.shell{min-height:calc(100vh / var(--z,1));display:flex;flex-direction:column;min-width:0}
 .brandbar{background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:40}
 .brandbar.scrolled{box-shadow:0 4px 18px rgba(11,30,63,.07)}
 .brandbar>.wrap{padding:0}
@@ -1188,6 +1260,47 @@ body.shot .pc-tabs{display:none!important}
 </style>
 </head>
 <body>
+<div id="intro" aria-hidden="true">
+<div class="in-bg"><i class="in-blob b1"></i><i class="in-blob b2"></i><i class="in-blob b3"></i></div>
+<svg class="in-wv" viewBox="0 0 1000 1000" preserveAspectRatio="none">
+ <defs><linearGradient id="inG" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22D3EE"/><stop offset=".5" stop-color="#7C8CFF"/><stop offset="1" stop-color="#FF7A45"/></linearGradient></defs>
+ <g class="w1"><path d="M-1500 2500 L-1500 900 C-1000 700 -800 900 -400 500 C0 100 200 300 600 -100 C1000 -500 1200 -300 1600 -700 C2000 -1100 2200 -900 2600 -1300 L2600 2500 Z" fill="#0B1B4A"/></g>
+ <g class="w2"><path d="M-1500 2500 L-1500 1000 C-1000 800 -800 1000 -400 600 C0 200 200 400 600 0 C1000 -400 1200 -200 1600 -600 C2000 -1000 2200 -800 2600 -1200 L2600 2500 Z" fill="#2B59D9"/></g>
+ <g class="w3"><path d="M-1500 2500 L-1500 1100 C-1000 900 -800 1100 -400 700 C0 300 200 500 600 100 C1000 -300 1200 -100 1600 -500 C2000 -900 2200 -700 2600 -1100 L2600 2500 Z" fill="url(#inG)"/></g>
+</svg>
+<div class="in-logo">
+ <div class="in-markw"><div class="in-glow"></div>
+ <svg class="in-mark" viewBox="0 0 64 64"><defs><clipPath id="inCA"><polygon points="-2,-2 66,-2 -2,66"/></clipPath><clipPath id="inCB"><polygon points="66,-2 66,66 -2,66"/></clipPath></defs>
+  <g class="in-spin"><g class="pA"><rect width="64" height="64" rx="16" fill="#fff" clip-path="url(#inCA)"/></g><g class="pB"><rect width="64" height="64" rx="16" fill="#E8EEFF" clip-path="url(#inCB)"/></g></g>
+  <rect class="in-0" x="13.5" y="18" width="20" height="30" rx="10" fill="none" stroke="#0F3192" stroke-width="5.5"/>
+  <path class="in-1" d="M41 24 L47.5 18 L47.5 48" fill="none" stroke="#0F3192" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle class="in-ring" cx="51" cy="49" r="3.6" fill="none" stroke="#F63D00" stroke-width="1.2"/>
+  <circle class="in-dot" cx="51" cy="49" r="3.6" fill="#F63D00"/></svg></div>
+ <div class="in-word"><b style="--i:0">R</b><b style="--i:1">E</b><b style="--i:2">G</b><b style="--i:3">&nbsp;</b><b style="--i:4">0</b><b style="--i:5">1</b><b style="--i:6">&nbsp;</b><b style="--i:7" class="h">H</b><b style="--i:8" class="h">u</b><b style="--i:9" class="h">b</b></div>
+ <div class="in-sub">Eigerindo MPI · Regional 01</div>
+</div>
+<div class="in-bar"><i></i></div>
+<div class="in-skip">ketuk untuk lewati</div>
+</div>
+<script>(function(){var el=document.getElementById('intro');if(!el)return;
+if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){el.remove();return;}
+document.body.classList.add('intro-on');var ended=false,T=[];
+function finish(){if(ended)return;ended=true;T.forEach(clearTimeout);document.body.classList.remove('intro-on');if(el.parentNode)el.parentNode.removeChild(el);}
+function fly(){var mw=el.querySelector('.in-markw');var t=document.querySelector('#authWall .reg-mark')||document.querySelector('.sb-brand .reg-mark');
+ if(t&&t.closest('#authWall'))el.classList.add('to-navy');
+ var r=t&&t.getBoundingClientRect(),m=mw.getBoundingClientRect();
+ if(!r||!r.width||r.bottom<0||r.top>innerHeight){r={left:18,top:18,width:34,height:34};}
+ var k=r.width/m.width,dx=(r.left+r.width/2)-(m.left+m.width/2),dy=(r.top+r.height/2)-(m.top+m.height/2);
+ try{var cd=t&&t.closest('.auth-card');if(cd){var cr=cd.getBoundingClientRect(),mt=new DOMMatrix(getComputedStyle(cd).transform);dy-=mt.m42*(cr.height/(cd.offsetHeight||cr.height));}}catch(e){}
+ if(mw.animate)mw.animate([{transform:'none'},{transform:'translate('+dx+'px,'+dy+'px) scale('+k+')'}],{duration:950,easing:'cubic-bezier(.7,0,.2,1)',fill:'forwards'});}
+T.push(setTimeout(function(){el.classList.add('out');fly();},5250));
+T.push(setTimeout(function(){document.body.classList.remove('intro-on');},5500));
+T.push(setTimeout(function(){el.classList.add('gone');},6250));
+T.push(setTimeout(finish,6650));
+el.addEventListener('click',function(){el.classList.add('gone');setTimeout(finish,320);});
+document.addEventListener('keydown',function k(){el.classList.add('gone');setTimeout(finish,320);document.removeEventListener('keydown',k);});
+})();</script>
+
 <div class="credit"><div class="wrap"><span><span class="dot"></span>Dashboard ini dibuat oleh <strong>Fany Dzikri Hakim</strong></span><span class="ver">REG 01 Hub &middot; PT. Eigerindo MPI</span></div></div>
 <aside class="sb" id="sb" aria-label="Menu utama">
   <div class="sb-brand"><span class="reg-lockup"><svg class="reg-mark" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#0F3192"/><rect x="13.5" y="18" width="20" height="30" rx="10" fill="none" stroke="#fff" stroke-width="5.5"/><path d="M41 24 L47.5 18 L47.5 48" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="51" cy="49" r="3.6" fill="#F63D00"/></svg><span class="reg-word"><b>REG 01</b><i>Hub</i></span></span><span class="sb-app">Eigerindo MPI · DKI 01–04</span></div>
@@ -5615,9 +5728,15 @@ function uploadChecklist() {
 /* ================= login akun (wajib setiap membuka / refresh link) ================= */
 function showAuth(mode, msg) {
   mode = mode || 'login'; document.body.classList.add('locked'); closeScope();
-  let w = $('#authWall'); if (!w) { w = document.createElement('div'); w.id = 'authWall'; document.body.appendChild(w); }
+  let w = $('#authWall'), fresh = false; if (!w) { w = document.createElement('div'); w.id = 'authWall'; document.body.appendChild(w); fresh = true; }
+  const prevMode = w.dataset.mode; w.dataset.mode = mode; w.classList.toggle('swap', !!prevMode && prevMode !== mode);
+  if (!w.querySelector('.aw-waves')) w.insertAdjacentHTML('afterbegin', `<div class="aw-waves" aria-hidden="true"><svg viewBox="0 0 1440 600" preserveAspectRatio="none"><defs><linearGradient id="awG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#22D3EE"/><stop offset=".55" stop-color="#7C8CFF"/><stop offset="1" stop-color="#FF7A45"/></linearGradient></defs>
+    <g class="m m1"><path class="d" d="M-200 0 H1640 V330 C1360 250 1180 420 900 360 C620 300 470 170 220 250 C60 300 -60 380 -200 360 Z" fill="#2B59D9" opacity=".55"/></g>
+    <g class="m m2"><path class="d" d="M-200 0 H1640 V230 C1380 300 1160 160 900 240 C640 320 480 380 240 300 C80 250 -60 200 -200 260 Z" fill="url(#awG)" opacity=".8"/></g>
+    <g class="m m3"><path class="d" d="M-200 0 H1640 V150 C1400 210 1200 90 930 150 C660 210 500 250 260 180 C90 130 -60 120 -200 160 Z" fill="#0B1B4A" opacity=".9"/></g></svg></div><div class="auth-slot"></div>`);
+  const slot = w.querySelector('.auth-slot');
   const jobs = ['Head of Regional', 'Head of Branch', 'Store Head', 'Asst. Store Head', 'Retail Assistant', 'Kasir', 'Inventory Control', 'Admin / Staff', 'Lainnya'];
-  w.innerHTML = `<div class="auth-card">
+  slot.innerHTML = `<div class="auth-card">
     <div class="auth-brand"><svg class="reg-mark" style="width:42px;height:42px" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#0F3192"/><rect x="13.5" y="18" width="20" height="30" rx="10" fill="none" stroke="#fff" stroke-width="5.5"/><path d="M41 24 L47.5 18 L47.5 48" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="51" cy="49" r="3.6" fill="#F63D00"/></svg><div><b style="display:block;font-size:22px;color:#0F3192;letter-spacing:-.02em;font-family:'REG Brand','TT Commons Pro',var(--font-body)">REG 01 <span style="display:inline;font-weight:400;opacity:.65;font-size:22px;color:#0F3192">Hub</span></b><span>Eigerindo MPI · Regional 01 · DKI 01–04</span></div></div>
     <div class="seg" role="tablist" style="width:100%;margin:14px 0 16px"><button data-auth="login" class="${mode === 'login' ? 'on' : ''}" style="flex:1">Masuk</button><button data-auth="reg" class="${mode === 'reg' ? 'on' : ''}" style="flex:1">Daftar akun</button></div>
     ${msg ? `<div class="note" style="margin-bottom:12px">${msg}</div>` : ''}
