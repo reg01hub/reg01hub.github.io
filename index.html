@@ -3113,11 +3113,47 @@ function renderNav() {
   ntRender(); if (App.user && !App.hub && !App._ntBusy && !App._ntTried) { App._ntTried = true; setTimeout(() => ntLoad(false), 1500); }
   sbRender();
 }
+/* ================= Tampilan per Branch (default untuk Head of Regional / Head of Branch) ================= */
+const BV_PAGES = ['report', 'omset', 'growth', 'perf'];
+const bvMulti = () => !scopeOn() && new Set(storeCodes().map(c => sBr(c)).filter(Boolean)).size > 1;
+function bvMode() { if (App.ui.bv) return App.ui.bv; const s = LS.get('dash_bv'); if (s === 'br' || s === 'st') return s; const role = (App.user && App.user.role) || ''; return (App.admin || role === 'hor' || role === 'hob') ? 'br' : 'st'; }
+const bvOn = rows => BV_PAGES.includes(App.page) && bvMulti() && bvMode() === 'br' && new Set((rows || []).map(r => sBr(r.c)).filter(Boolean)).size > 1;
+const bvKey = b => App.page + '|' + b;
+const bvIsOpen = b => !!(App.ui.bvOpen || {})[bvKey(b)];
+const bvGroups = rows => BRANCHES.map(b => ({ b, rows: rows.filter(r => sBr(r.c) === b) })).filter(g => g.rows.length);
+function bvSortG(G, k, dir) { const nm = ['c', 'name'].includes(k); G.sort((a, b) => { const r = nm ? a.b.localeCompare(b.b) : ((a.sub[k] ?? -Infinity) - (b.sub[k] ?? -Infinity)); return dir === 'asc' ? r : -r; }); return G; }
+const bvCar = b => `<span class="bv-car">${bvIsOpen(b) ? '▾' : '▸'}</span>`;
+const bvLbl = g => `${g.rows.length} toko${bvIsOpen(g.b) ? '' : ' · klik untuk lihat toko'}`;
+const bvShort = c => { const n = sName(c) || c; return n.length > 18 ? n.slice(0, 17) + '…' : n; };
+function bvSeg() { return BV_PAGES.includes(App.page) && bvMulti() ? `<div class="seg bv-seg" role="group" aria-label="Tampilan"><button data-bv="br" class="${bvMode() === 'br' ? 'on' : ''}">Per Branch</button><button data-bv="st" class="${bvMode() === 'st' ? 'on' : ''}">Per Toko</button></div>` : ''; }
+function bvCards(G, f, title) {
+  const it = G.map(g => ({ g, x: f(g) })).sort((a, b) => (b.x.v ?? -Infinity) - (a.x.v ?? -Infinity));
+  const allOpen = G.every(g => bvIsOpen(g.b));
+  return `<section class="card bv-wrap"><div class="card-h"><h3>🏢 ${esc(title || 'Performa per branch')}</h3><span class="small muted">urut dari yang tertinggi · klik kartu atau baris branch untuk melihat tokonya</span><span style="flex:1"></span><button class="btn sm" data-bvall="${allOpen ? 0 : 1}">${allOpen ? 'Tutup semua toko' : 'Buka semua toko'}</button></div>
+  <div class="bv-cards">${it.map(({ g, x }, i) => {
+    const rk = (x.rank || []).filter(r => r[1] != null).sort((a, b) => b[1] - a[1]), n = rk.length, top = rk.slice(0, 3), low = n > 3 ? rk.slice(-Math.min(3, n - 3)).reverse() : [];
+    const li = L => L.map(r => `${esc(bvShort(r[0]))} <span>${x.rf ? x.rf(r[1]) : fmtPct(r[1], 0)}</span>`).join(' · ');
+    return `<div class="bv-card ${bvIsOpen(g.b) ? 'open' : ''}" data-bvb="${esc(g.b)}" role="button" tabindex="0">
+      <div class="bv-ch"><b>${esc(g.b)}</b><span class="bv-rk ${i === 0 ? 'top' : ''}">#${i + 1}</span></div>
+      <div class="small muted">${g.rows.length} toko</div>
+      <div class="bv-big ${x.cls || ''}">${x.big}</div><div class="bv-bl">${x.bigL || ''}</div>
+      ${x.bar != null ? `<div class="bv-bar"><i class="${x.cls || ''}" style="width:${Math.max(0, Math.min(100, x.bar * 100)).toFixed(1)}%"></i></div>` : ''}
+      <div class="bv-lns">${(x.lines || []).map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join('')}</div>
+      ${top.length ? `<div class="bv-tl"><div class="up"><b>▲ Terbaik</b> ${li(top)}</div>${low.length ? `<div class="dn"><b>▼ Perlu perhatian</b> ${li(low)}</div>` : ''}</div>` : ''}
+    </div>`; }).join('')}</div></section>`;
+}
+document.addEventListener('click', e => {
+  const t = e.target; if (!t || !t.closest) return;
+  const v = t.closest('[data-bv]'); if (v) { App.ui.bv = v.dataset.bv; LS.set('dash_bv', App.ui.bv); render(); return; }
+  const a = t.closest('[data-bvall]'); if (a) { const o = App.ui.bvOpen || (App.ui.bvOpen = {}); BRANCHES.forEach(b => { o[bvKey(b)] = a.dataset.bvall === '1'; }); render(); return; }
+  const b = t.closest('[data-bvb]'); if (b) { e.stopPropagation(); const o = App.ui.bvOpen || (App.ui.bvOpen = {}), k = bvKey(b.dataset.bvb); o[k] = !o[k]; render(); }
+}, true);
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.classList && e.target.classList.contains('bv-card')) e.target.click(); });
 function renderPeriod() {
   const box = $('#periodBox');
   if (App.page === 'home' || isOps(App.page)) { box.innerHTML = ''; return; }
   const bsel = App.page !== 'toko' && !scopeOn() && new Set(storeCodes().map(sBr).filter(Boolean)).size > 1 ? msel('brF', 'Branch', BRANCHES.filter(b => storeCodes().some(c => sBr(c) === b)).map(b => [b, b]), String(App.ui.brF || '').split(',').filter(Boolean)) : '';
-  const tsel = bsel + (hasTypes() && App.page !== 'toko' && !scopeOn() ? msel('typeF', 'Jenis toko', TYPES.filter(t => storeCodes().some(c => sType(c) === t)).map(t => [t, TYPE_LABEL[t]]), String(App.ui.typeF || '').split(',').filter(Boolean)) : '')
+  const tsel = bvSeg() + bsel + (hasTypes() && App.page !== 'toko' && !scopeOn() ? msel('typeF', 'Jenis toko', TYPES.filter(t => storeCodes().some(c => sType(c) === t)).map(t => [t, TYPE_LABEL[t]]), String(App.ui.typeF || '').split(',').filter(Boolean)) : '')
     + (App.page !== 'toko' && !scopeOn() && !['ai'].includes(App.page) && storeCodes().length > 1 ? stSel('_g', stBase()) : '');
   if (['report', 'promo', 'omni', 'eac', 'lost', 'detention', 'health', 'ssr', 'growth', 'stok', 'transfer', 'ro', 'pica', 'juknis', 'bc', 'omset', 'satr', 'sabo', 'ai'].includes(App.page)) { box.innerHTML = tsel; return; }
   if (!App.lastDate || ['admin', 'settings', 'links', 'bm_target', 'bm_dinas', 'produk', 'wbr'].includes(App.page)) { box.innerHTML = ''; return; }
@@ -3425,6 +3461,12 @@ function pageReport(view) {
   const sh = (k, l) => `<th class="s" data-rps="${k}">${l}${st.k === k ? (st.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>`;
   const diff = v => `<td class="r ${v < -0.5 ? 'dneg' : v > 0.5 ? 'dpos' : ''}">${fmtN(v)}</td>`;
   const noT = !R.rows.some(r => r.T);
+  const BV = bvOn(R.rows), BG = BV ? bvSortG(bvGroups(R.rows).map(g => ({ ...g, sub: sumRows(g.rows) })), st.k, st.dir) : [];
+  const rpBody = BV ? BG.map(g => `<tr class="bv-b" data-bvb="${esc(g.b)}"><td class="site">${bvCar(g.b)}</td><td class="nm">${esc(g.b)}<small>${bvLbl(g)}</small></td>${rpCells(g.sub, true)}</tr>` + (bvIsOpen(g.b) ? sortRp(g.rows).map(r => rpRow(r).replace('<tr data-store=', '<tr class="bv-st" data-store=')).join('') : '')).join('')
+    : groups.map(g => (g.label ? `<tr class="grp"><td colspan="18">${esc(g.label)} <span>${g.rows.length} site</span></td></tr>` : '') + g.rows.map(rpRow).join('') + (g.sub ? rpSub(g.label, g.sub) : '')).join('');
+  const rpCards = BV ? bvCards(BG, g => ({ v: g.sub.cAch, cls: stCls(g.sub.cAch), big: fmtPct(g.sub.cAch, 1), bigL: 'Ach kumulatif · ' + fmtRpS(g.sub.cs) + ' / ' + fmtRpS(g.sub.cT), bar: g.sub.cAch,
+    lines: [['Ach harian ' + fmtDateS(D), `<span style="color:${({ g: 'var(--ok)', y: '#B7791F', r: 'var(--bad)' })[stCls(g.sub.dAch)] || 'inherit'}">${fmtPct(g.sub.dAch, 1)}</span>`], ['Ach 1 bulan', fmtPct(g.sub.mAch, 1)], ['UPT · Basket', fU(g.sub.cUpt) + ' · ' + fmtRpS(g.sub.cBs || 0)]],
+    rank: g.rows.map(r => [r.c, r.cAch]) }), 'Monitoring per branch') : '';
   view.innerHTML = `<div class="stack">
     <div class="filters" style="margin:0">
       <label class="small muted" for="rpDate">Tanggal laporan</label><input type="date" id="rpDate" class="inp" value="${D}" max="${maxD}">
@@ -3439,10 +3481,11 @@ function pageReport(view) {
       <div class="rp-tile"><span>Cumulative Sales Achievement</span><b class="${stCls(R.t.cAch)}">${fmtPct(R.t.cAch, 1)}</b></div>
       <div class="rp-tile"><span>Daily Sales Achievement</span><b class="${stCls(R.t.dAch)}">${fmtPct(R.t.dAch, 1)}</b></div>
     </div>
-    <div class="rp-wrap"><table class="rp">
-      <thead><tr><th rowspan="2" class="s" data-rps="c">Site</th><th rowspan="2" class="nmh s" data-rps="name">Store</th><th colspan="2">Monthly Sales</th><th colspan="7">Kumulatif Sales</th><th colspan="7">Daily Sales</th></tr>
+    ${rpCards}
+    <div class="rp-wrap"><table class="rp"${BV ? ' data-brc="x"' : ''}>
+      <thead><tr><th rowspan="2" class="s" data-rps="c">Site</th><th rowspan="2" class="nmh s" data-rps="name">${BV ? 'Branch / Store' : 'Store'}</th><th colspan="2">Monthly Sales</th><th colspan="7">Kumulatif Sales</th><th colspan="7">Daily Sales</th></tr>
       <tr>${sh('T', 'Target')}${sh('mAch', '%Ach')}${sh('cT', 'Target')}${sh('cs', 'Sales')}<th></th>${sh('cAch', '%Ach')}${sh('cDiff', 'Diff')}${sh('cUpt', 'UPT')}${sh('cBs', 'Basket')}${sh('dT', 'Target')}${sh('ds', 'Sales')}<th></th>${sh('dAch', '%Ach')}${sh('dDiff', 'Diff')}${sh('dUpt', 'UPT')}${sh('dBs', 'Basket')}</tr></thead>
-      <tbody>${groups.map(g => (g.label ? `<tr class="grp"><td colspan="18">${esc(g.label)} <span>${g.rows.length} site</span></td></tr>` : '') + g.rows.map(rpRow).join('') + (g.sub ? rpSub(g.label, g.sub) : '')).join('') || '<tr><td colspan="18" class="r" style="text-align:center;padding:24px">Belum ada data.</td></tr>'}</tbody>
+      <tbody>${rpBody || '<tr><td colspan="18" class="r" style="text-align:center;padding:24px">Belum ada data.</td></tr>'}</tbody>
       <tfoot><tr><td></td><td class="nm" style="background:#0B1B4A;color:#fff">TOTAL</td>${rpCells(R.t, true).replace(/ kpi2/g, '')}</tr></tfoot>
     </table></div>
     <div class="legend"><span><i style="background:var(--ok)"></i>≥ ${SET().achGreen}%</span><span><i style="background:var(--yellow)"></i>${SET().achYellow}–${SET().achGreen}%</span><span><i style="background:var(--bad)"></i>&lt; ${SET().achYellow}%</span>
@@ -4709,6 +4752,13 @@ function pageGrowth(view) {
   const vc = v => `<td class="r">${v == null ? '–' : fN(v)}</td>`;
   const cells = r => ['d', 'm', 'y'].map(k => `${vc(r[k + 'T'])}${vc(r[k + 'L'])}${gc(r[k + 'G'])}`).join('').replace(/<td class="r">/, '<td class="r sep">');
   const sh = (k, l) => `<th class="s" data-gws="${k}">${l}${st.k === k ? (st.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>`;
+  const gwRow = r => `<tr data-store="${esc(r.c)}" style="cursor:pointer"><td class="nm">${esc(r.c)} · ${esc(r.name)}${r.isNew ? '<small style="color:var(--info)">toko baru · belum ada pembanding</small>' : r.closed ? '<small>tidak ada penjualan tahun ini</small>' : ''}</td>${cells(r)}</tr>`;
+  const gwAgg = rs => { const t = {}; for (const k of ['d', 'm', 'y']) { t[k + 'T'] = rs.reduce((a, r) => a + (r[k + 'T'] || 0), 0); t[k + 'L'] = rs.reduce((a, r) => a + (r[k + 'L'] || 0), 0); t[k + 'G'] = t[k + 'L'] ? t[k + 'T'] / t[k + 'L'] - 1 : null; } return t; };
+  const BV = bvOn(use), BG = BV ? bvSortG(bvGroups(use).map(g => ({ ...g, sub: gwAgg(g.rows) })), st.k, st.dir) : [];
+  const gwBody = BV ? BG.map(g => `<tr class="bv-b" data-bvb="${esc(g.b)}"><td class="nm">${bvCar(g.b)} ${esc(g.b)}<small>${bvLbl(g)}</small></td>${cells(g.sub)}</tr>` + (bvIsOpen(g.b) ? srt.filter(r => sBr(r.c) === g.b).map(r => gwRow(r).replace('<tr data-store=', '<tr class="bv-st" data-store=')).join('') : '')).join('') : srt.map(gwRow).join('');
+  const gsg = v => v == null ? '–' : (v >= 0 ? '+' : '') + fmtPct(v, 1);
+  const gwCards = BV ? bvCards(BG, g => ({ v: g.sub.mG, cls: g.sub.mG == null ? '' : g.sub.mG >= 0 ? 'g' : 'r', big: gsg(g.sub.mG), bigL: 'Growth MTD · ' + fmtRpS(g.sub.mT) + ' vs ' + fmtRpS(g.sub.mL),
+    lines: [['Growth harian ' + fmtDateS(D), gsg(g.sub.dG)], ['Growth YTD ' + y, gsg(g.sub.yG)], ['Sales YTD', fmtRpS(g.sub.yT)]], rank: g.rows.map(r => [r.c, r.mG]), rf: gsg }), 'Growth per branch') : '';
   const tile = (lbl, g, t, l) => `<div class="pt-tile" style="background:${g == null ? '#0F3192' : g >= 0 ? '#13806F' : '#C0392B'}"><span>${lbl}</span><b>${g == null ? '–' : (g >= 0 ? '+' : '') + fmtPct(g, 1)}</b><small style="color:#fff;opacity:.9">${fmtRpS(t)} vs ${fmtRpS(l)}</small></div>`;
   view.innerHTML = `<div class="stack">
     <div class="filters" style="margin:0"><label class="small muted" for="gwDate">Tanggal acuan</label><input type="date" id="gwDate" class="inp" value="${D}" max="${maxD}">
@@ -4724,13 +4774,14 @@ function pageGrowth(view) {
       <section class="card"><div class="card-h"><h3>Bulanan ${y} vs ${+y - 1}</h3><p class="small muted">bulan berjalan s/d ${fmtDateS(D)}</p></div><div class="chart-box"><canvas id="gwMon"></canvas></div></section>
       <section class="card"><div class="card-h"><h3>Harian ${fmtMonth(m)}</h3><p class="small muted">tahun ini vs tahun lalu</p></div><div class="chart-box"><canvas id="gwDay"></canvas></div></section>
     </div>
-    <div class="rp-wrap"><table class="rp" style="min-width:1050px">
-      <thead><tr><th rowspan="2" class="nmh s" data-gws="name">Toko</th><th colspan="3">Harian ${fmtDateS(D)}</th><th colspan="3">MTD 1–${+D.slice(8)} ${MON[+m.slice(5) - 1]}</th><th colspan="3">YTD 1 Jan – ${fmtDateS(D)}</th></tr>
+    ${gwCards}
+    <div class="rp-wrap"><table class="rp" style="min-width:1050px"${BV ? ' data-brc="x"' : ''}>
+      <thead><tr><th rowspan="2" class="nmh s" data-gws="name">${BV ? 'Branch / Toko' : 'Toko'}</th><th colspan="3">Harian ${fmtDateS(D)}</th><th colspan="3">MTD 1–${+D.slice(8)} ${MON[+m.slice(5) - 1]}</th><th colspan="3">YTD 1 Jan – ${fmtDateS(D)}</th></tr>
       <tr>${sh('dT', y)}${sh('dL', +y - 1)}${sh('dG', 'Growth')}${sh('mT', y)}${sh('mL', +y - 1)}${sh('mG', 'Growth')}${sh('yT', y)}${sh('yL', +y - 1)}${sh('yG', 'Growth')}</tr></thead>
-      <tbody>${srt.map(r => `<tr data-store="${esc(r.c)}" style="cursor:pointer"><td class="nm">${esc(r.c)} · ${esc(r.name)}${r.isNew ? '<small style="color:var(--info)">toko baru · belum ada pembanding</small>' : r.closed ? '<small>tidak ada penjualan tahun ini</small>' : ''}</td>${cells(r)}</tr>`).join('')}</tbody>
+      <tbody>${gwBody}</tbody>
       <tfoot><tr><td class="nm" style="background:#0B1B4A;color:#fff">${esc(tot.name)}</td>${cells(tot).replace(/ dpos| dneg/g, '')}</tr></tfoot></table></div>
     <p class="small muted">Tahun ini = gross dari Item DSR (semua item, termasuk paper bag & voucher, supaya sebanding dengan data tahun lalu); bila DSR tanggal itu belum ada, dipakai data sales harian yang diupload. Tahun lalu = gross dari Item DSR tahun tersebut; file Report Daily Sales hanya dipakai untuk tanggal yang belum ada DSR-nya. Like-for-like hanya menghitung toko yang punya penjualan di kedua tahun. "Hari sama" membandingkan dengan hari yang sama 52 minggu lalu (Sabtu vs Sabtu).</p>
-    ${DT.mc}${DT.pr}
+    ${BV && DT.mc ? `<details class="card"><summary class="hub-sum">📋 Detail per toko: transaksi, basket, qty & UPT vs tahun lalu</summary>${DT.mc}</details>` : DT.mc}${DT.pr}
   </div>`;
   /* grafik bulanan */
   const months = []; for (let i = 1; i <= +m.slice(5); i++) months.push(y + '-' + pad(i));
@@ -6439,6 +6490,14 @@ function pageOmset(view) {
     return `<span class="oms-slot miss">❌ ${pad(h)}.00<small>terlewat</small></span>`; };
   const pc = v => v == null ? '<td class="r">–</td>' : `<td class="r"><b style="color:${v >= G ? 'var(--ok)' : v >= SET().achYellow / 100 ? 'var(--orange-deep)' : 'var(--bad)'}">${fmtPct(v, 1)}</b></td>`;
   const sh = (k, l) => `<th class="s r" data-omss="${k}">${l}${st.k === k ? (st.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>`;
+  const omsRow = r => `<tr${r.piket ? ' style="background:var(--orange-tint)"' : ''}><td><span class="nm">${esc(r.name)}${r.piket ? ' <span class="jk-b or" style="font-size:10px">piket</span>' : ''}</span><span class="sub">${esc(r.c)}</span></td><td class="r">${fmtN(r.tD)}</td><td class="r"><b>${r.sales == null ? '–' : fmtN(r.sales)}</b></td>${pc(r.ach)}<td class="r" style="color:${(r.gap || 0) >= 0 ? 'var(--ok)' : 'var(--bad)'}">${r.gap == null ? '–' : fmtN(r.gap)}</td><td class="r">${r.cum == null ? '–' : fmtN(r.cum)}</td>${pc(r.cAch)}</tr>`;
+  const omsAgg = rs => { const t = { tD: 0, sales: 0, tC: 0, cum: 0, q: 0, ok: 0, any: false }; for (const r of rs) { t.tD += r.tD || 0; t.tC += r.tC || 0; t.cum += r.cum || 0; t.q += r.q || 0; if (r.sales != null) { t.sales += r.sales; t.any = true; } if (r.ach != null && r.ach >= G) t.ok++; }
+    t.ach = t.any && t.tD ? t.sales / t.tD : null; t.gap = t.any ? t.sales - t.tD : null; t.cAch = t.tC ? t.cum / t.tC : null; if (!t.any) t.sales = null; t.name = ''; return t; };
+  const BV = bvOn(rows), BG = BV ? bvGroups(rows).map(g => ({ ...g, sub: omsAgg(g.rows) })) : [];
+  if (BV) bvSortG(BG, st.k, st.dir);
+  const omsBody = BV ? BG.map(g => `<tr class="bv-b" data-bvb="${esc(g.b)}"><td>${bvCar(g.b)} ${esc(g.b)}<small>${bvLbl(g)} · ${g.sub.ok} capai target</small></td><td class="r">${fmtN(g.sub.tD)}</td><td class="r">${g.sub.sales == null ? '–' : fmtN(g.sub.sales)}</td>${pc(g.sub.ach)}<td class="r">${g.sub.gap == null ? '–' : fmtN(g.sub.gap)}</td><td class="r">${fmtN(g.sub.cum)}</td>${pc(g.sub.cAch)}</tr>` + (bvIsOpen(g.b) ? srt.filter(r => sBr(r.c) === g.b).map(r => omsRow(r).replace('<tr', '<tr class="bv-st"')).join('') : '')).join('') : srt.map(omsRow).join('');
+  const omsCards = BV ? bvCards(BG, g => ({ v: g.sub.ach ?? g.sub.cAch, cls: stCls(g.sub.ach ?? g.sub.cAch), big: g.sub.ach == null ? '–' : fmtPct(g.sub.ach, 1), bigL: g.sub.ach == null ? 'belum ada update hari ini' : 'Ach hari ini · ' + fmtRpS(g.sub.sales) + ' / ' + fmtRpS(g.sub.tD), bar: g.sub.ach,
+    lines: [['Kumulatif 1–' + day, fmtPct(g.sub.cAch, 1)], ['Toko capai target', g.sub.ok + ' / ' + g.rows.length], ['Qty hari ini', fmtN(g.sub.q) + ' pcs']], rank: g.rows.map(r => [r.c, r.ach]) }), 'Share omset per branch') : '';
   setHead('Share Omset Harian', `${fmtDate(D)}${S ? ' · update terakhir ' + omsTime(S.at) : ' · belum ada upload'} · bruto`);
   view.innerHTML = `<div class="stack">
     <div class="filters" style="margin:0"><label class="small muted" for="omsDate">Tanggal</label><input type="date" id="omsDate" class="inp" value="${D}" max="${today}">
@@ -6451,9 +6510,10 @@ function pageOmset(view) {
       <div class="pt-tile"><span>Kumulatif 1–${day} ${MON[+m.slice(5) - 1]}</span><b>${fmtPct(tot.cAch, 1)}</b><small>${fmtRpS(tot.cum)} / ${fmtRpS(tot.tC)}</small></div>
       <div class="pt-tile" style="background:#E46636"><span>Toko capai target harian</span><b>${reach} / ${rows.length}</b><small>${fmtN(tot.q)} pcs terjual</small></div>
       <div class="pt-tile" style="background:#0B1B4A"><span>Update terakhir</span><b>${S ? omsTime(S.at) : '–'}</b><small>${S ? 'oleh ' + esc(S.byName) : 'menunggu upload'}</small></div></div>
-    <section class="card"><div class="card-h"><h3>Pencapaian per toko</h3><p class="small muted">target harian = target bulan × bobot hari ini (${fmtPct(dw, 2)})</p></div>
-      <div class="rp-wrap"><table class="tbl" style="min-width:820px"><thead><tr><th class="s" data-omss="name">Toko</th>${sh('tD', 'Target harian')}${sh('sales', 'Sales')}${sh('ach', '% Ach')}${sh('gap', 'Gap')}${sh('cum', 'Kumulatif')}${sh('cAch', '% Kum')}</tr></thead><tbody>
-      ${srt.map(r => `<tr${r.piket ? ' style="background:var(--orange-tint)"' : ''}><td><span class="nm">${esc(r.name)}${r.piket ? ' <span class="jk-b or" style="font-size:10px">piket</span>' : ''}</span><span class="sub">${esc(r.c)}</span></td><td class="r">${fmtN(r.tD)}</td><td class="r"><b>${r.sales == null ? '–' : fmtN(r.sales)}</b></td>${pc(r.ach)}<td class="r" style="color:${(r.gap || 0) >= 0 ? 'var(--ok)' : 'var(--bad)'}">${r.gap == null ? '–' : fmtN(r.gap)}</td><td class="r">${r.cum == null ? '–' : fmtN(r.cum)}</td>${pc(r.cAch)}</tr>`).join('')}
+    ${omsCards}
+    <section class="card"><div class="card-h"><h3>${BV ? 'Pencapaian per branch' : 'Pencapaian per toko'}</h3><p class="small muted">target harian = target bulan × bobot hari ini (${fmtPct(dw, 2)})</p></div>
+      <div class="rp-wrap"><table class="tbl" style="min-width:820px"${BV ? ' data-brc="x"' : ''}><thead><tr><th class="s" data-omss="name">${BV ? 'Branch / Toko' : 'Toko'}</th>${sh('tD', 'Target harian')}${sh('sales', 'Sales')}${sh('ach', '% Ach')}${sh('gap', 'Gap')}${sh('cum', 'Kumulatif')}${sh('cAch', '% Kum')}</tr></thead><tbody>
+      ${omsBody}
       </tbody><tfoot><tr style="font-weight:800;background:var(--navy-tint)"><td>TOTAL REGIONAL 01</td><td class="r">${fmtN(tot.tD)}</td><td class="r">${S ? fmtN(tot.sales) : '–'}</td>${pc(tot.ach)}<td class="r">${S ? fmtN(tot.sales - tot.tD) : '–'}</td><td class="r">${fmtN(tot.cum)}</td>${pc(tot.cAch)}</tr></tfoot></table></div>
       <p class="small muted" style="margin:8px 0 0">Kumulatif = ${C ? 'Sales Report CARE kumulatif yang diupload' : 'Item DSR s/d kemarin + sales hari ini dari upload terakhir'}.</p></section>
     <section class="card"><div class="card-h"><h3>Perkembangan sales hari ini</h3><p class="small muted">setiap upload · area</p></div><div class="chart-box" style="height:240px"><canvas id="omsChart"></canvas></div>
@@ -7951,7 +8011,7 @@ async function perfData() {
   const art = [...byK(l => isPB(l.sku) ? '' : artOf(l.sku)).entries()].map(([k, x]) => ({ k, name: artInfo(k).name, v: x.v, q: x.q })).sort((a, b) => b.q - a.q).slice(0, 10);
   /* per toko (branch) / per RA (toko) */
   const LMs = new Map(); for (const l of linesIn(pm + '-01', pm + '-' + pad(pd))) LMs.set(l.s, (LMs.get(l.s) || 0) + VAL(l));
-  const stores = R.rows.filter(r => r.T || r.cs).map(r => ({ c: r.c, name: r.name, sales: r.cs, target: r.T, achTD: r.cAch, achM: r.mAch, gLM: LMs.get(r.c) ? r.cs / LMs.get(r.c) - 1 : null, trx: r.ct, atv: r.cBs, upt: r.cUpt }));
+  const stores = R.rows.filter(r => r.T || r.cs).map(r => ({ c: r.c, name: r.name, sales: r.cs, target: r.T, cT: r.cT, cq: r.cq || 0, lm: LMs.get(r.c) || 0, achTD: r.cAch, achM: r.mAch, gLM: LMs.get(r.c) ? r.cs / LMs.get(r.c) - 1 : null, trx: r.ct, atv: r.cBs, upt: r.cUpt }));
   const ra = sc ? (() => { const C = raCalc({ from: m + '-01', to: D }, sc); return C.rows.filter(r => r.sp !== '(TANPA NAMA)' && !r.out && (r.trx > 0 || r.tgt)).map(r => ({ k: r.sp, v: r.v, own: r.own, trx: r.trx, upt: r.upt, atv: r.bs, tgt: r.tgt, gap: r.tgt != null ? r.v - r.tgt : null, ach: r.ach })).sort((a, b) => (b.ach != null) - (a.ach != null) || (b.ach || 0) - (a.ach || 0) || b.v - a.v); })() : null;
   /* stok */
   const sc2 = codes.filter(c => App.stock[c]); let stock = null;
@@ -8512,6 +8572,21 @@ function perfHsCard(X) {
       ${S && S.sl ? t('SSR', fmtX(S.act, 2), S.tg ? `target ${fmtX(S.tg, 2)} ± ${fmtX(S.tol, 1)}` : 'target belum ada', '#334155') + t('SSR %Ach', fmtPct(S.ach, 1), S.st || '–', ssrCol(S.st)) : ''}
     </div>${bar}${cats}</section>`;
 }
+/* Ringkasan Performance · tampilan per branch: kartu + tabel branch yang bisa dibuka per toko */
+function perfBranch(X, col) {
+  const agg = rs => { const t = { sales: 0, target: 0, cT: 0, lm: 0, trx: 0, cq: 0 }; for (const r of rs) { t.sales += r.sales || 0; t.target += r.target || 0; t.cT += r.cT || 0; t.lm += r.lm || 0; t.trx += r.trx || 0; t.cq += r.cq || 0; }
+    t.achTD = t.cT ? t.sales / t.cT : null; t.achM = t.target ? t.sales / t.target : null; t.gLM = t.lm ? t.sales / t.lm - 1 : null; t.atv = t.trx ? t.sales / t.trx : null; t.upt = t.trx ? t.cq / t.trx : null; return t; };
+  const G = bvSortG(bvGroups(X.stores).map(g => ({ ...g, sub: agg(g.rows) })), 'achTD', 'desc');
+  const cells = r => `<td class="r">${fmtRpS(r.sales)}</td><td class="r"><b style="color:${col(r.achTD)}">${fmtPct(r.achTD, 1)}</b></td><td class="r">${fmtPct(r.achM, 1)}</td><td class="r">${chgH(r.gLM)}</td><td class="r">${fmtN(r.trx)}</td><td class="r">${fmtRpS(r.atv || 0)}</td><td class="r">${fmtX(r.upt, 2)}</td>`;
+  const body = G.map(g => `<tr class="bv-b" data-bvb="${esc(g.b)}"><td>${bvCar(g.b)} ${esc(g.b)}<small>${bvLbl(g)}</small></td>${cells(g.sub)}</tr>` + (bvIsOpen(g.b) ? g.rows.slice().sort((a, b) => (b.achTD ?? -1) - (a.achTD ?? -1)).map(r => `<tr class="bv-st clk" data-perfst="${esc(r.c)}"><td><b>${esc(r.name)}</b><span class="sub">${esc(r.c)}</span></td>${cells(r)}</tr>`).join('') : '')).join('');
+  const tot = agg(X.stores);
+  return bvCards(G, g => ({ v: g.sub.achTD, cls: stCls(g.sub.achTD), big: fmtPct(g.sub.achTD, 1), bigL: 'Ach s/d tanggal · ' + fmtRpS(g.sub.sales) + ' / ' + fmtRpS(g.sub.cT), bar: g.sub.achTD,
+      lines: [['Ach 1 bulan', fmtPct(g.sub.achM, 1)], ['vs bulan lalu', chgH(g.sub.gLM)], ['Basket · UPT', fmtRpS(g.sub.atv || 0) + ' · ' + fmtX(g.sub.upt, 2)]], rank: g.rows.map(r => [r.c, r.achTD]) }), 'Performa per branch')
+    + `<section class="card"><div class="card-h"><h3>🏬 Tabel per branch</h3><span class="small muted">MTD · klik branch untuk membuka tokonya · klik toko untuk ringkasan toko itu</span></div>
+      <div class="tbl-wrap"><table class="tbl" data-brc="x"><thead><tr><th>Branch / Toko</th><th class="r">Sales MTD</th><th class="r">Ach s/d tgl</th><th class="r">Ach bulan</th><th class="r">vs bln lalu</th><th class="r">Trx</th><th class="r">ATV</th><th class="r">UPT</th></tr></thead>
+      <tbody>${body}</tbody><tfoot><tr style="font-weight:800;background:var(--navy-tint)"><td>TOTAL REGIONAL 01</td>${cells(tot)}</tr></tfoot></table></div></section>`;
+}
+document.addEventListener('click', e => { const t = e.target && e.target.closest && e.target.closest('[data-perfst]'); if (!t) return; App.ui.scope = t.dataset.perfst; App.perf = null; render(); window.scrollTo(0, 0); });
 function pagePerf(view) {
   { const e = perfEnd(); setHead('Ringkasan Performance', (scopeOn() ? 'Toko ' + sName(App.ui.scope) : stPick().length ? 'Regional 01 · ' + stPick().length + ' toko dipilih' : 'Regional 01 · semua toko') + (e ? ` · periode 1–${+e.slice(8)} ${fmtMonth(e.slice(0, 7))}${App.period.mode === 'range' || App.period.mode === 'day' ? ' (MTD s/d tanggal terpilih)' : ''}` : '') + ' · penjualan, target harian, saran tindakan, produk & stok'); }
   const key = (scopeOn() ? App.ui.scope : 'all') + '|' + perfEnd() + '|' + (App.ui.typeF || '') + '|' + (App.ui.brF || '') + '|' + stPick().join(',');
@@ -8546,6 +8621,7 @@ function pagePerf(view) {
     ${X.hs && X.hs.bs ? tile('Barang sehat (BS)', fmtPct(X.hs.bs.act, 1), `target ${fmtPct(X.hs.bs.tg, 1)} · ach ${fmtPct(X.hs.bs.ach, 1)}`, phAchCol(X.hs.bs.ach)) : ''}
     ${X.hs && X.hs.ssr && X.hs.ssr.sl ? tile('SSR', fmtX(X.hs.ssr.act, 2), `${X.hs.ssr.st || 'tanpa target'}${X.hs.ssr.tg ? ' · target ' + fmtX(X.hs.ssr.tg, 2) : ''}`, ssrCol(X.hs.ssr.st)) : ''}
   </div>
+  ${!X.sc && bvOn(X.stores) ? perfBranch(X, col) : ''}
   <section class="card"><div class="card-h"><h3>🎯 Pencapaian sales vs target per hari</h3><span class="small muted">1–${X.day} ${esc(fmtMonth(X.m))} · ${esc(VL())}</span></div>
     <div class="perf-legend small"><span><i style="background:#15803D"></i>sales ≥ target hari itu</span><span><i style="background:#F26B21"></i>di bawah target</span><span><i class="ln" style="background:#0F3192"></i>target harian (bobot harian)</span><span><i class="ln dash"></i>Ach kumulatif (%)</span></div>
     <div class="perf-chart"><canvas id="perfC"></canvas></div>
@@ -8579,7 +8655,7 @@ function pagePerf(view) {
     <section class="card"><div class="card-h"><h3>🧥 Kontribusi MC Lv3</h3><span class="small muted">sales MTD vs bln lalu</span></div><div id="perfMC"></div></section>
     <section class="card"><div class="card-h"><h3>🔥 Artikel terlaris</h3><span class="small muted">qty MTD · klik untuk detail</span></div><div id="perfArt"></div></section>
   </div>
-  <section class="card"><div class="card-h"><h3>${X.sc ? '🧑‍💼 Performa tim RA' : '🏬 Performa per toko'}</h3><span class="small muted">${X.sc ? 'MTD · target tagging per head 1 bulan penuh · sales tagging sama dengan menu RA Performance' : 'urut Ach s/d tanggal · klik toko untuk ringkasan toko itu'}</span></div><div id="perfST"></div></section>
+  <section class="card"${!X.sc && bvOn(X.stores) ? ' hidden' : ''}><div class="card-h"><h3>${X.sc ? '🧑‍💼 Performa tim RA' : '🏬 Performa per toko'}</h3><span class="small muted">${X.sc ? 'MTD · target tagging per head 1 bulan penuh · sales tagging sama dengan menu RA Performance' : 'urut Ach s/d tanggal · klik toko untuk ringkasan toko itu'}</span></div><div id="perfST"></div></section>
   <section class="card"><div class="card-h"><h3>📦 Stok</h3>${st && st.date ? `<span class="small muted">stok per ${esc(fmtDate(st.date))}</span>` : ''}</div>
     ${st ? `<div class="perf-kpi five">
       ${tile('Total stok', fmtN(st.qty) + ' pcs', fmtRpS(st.value) + ' · ' + fmtN(st.arts) + ' artikel', '#0B1B4A')}
@@ -10244,6 +10320,28 @@ document.addEventListener('click', async e => {
 })();
 </script>
 <style>
+.bv-seg button{font-weight:700}
+.bv-wrap .card-h{flex-wrap:wrap;gap:6px 12px}
+.bv-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.bv-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s;outline:none}
+.bv-card:hover,.bv-card:focus-visible{border-color:#9DB2EC;box-shadow:0 8px 22px rgba(15,49,146,.10);transform:translateY(-2px)}
+.bv-card.open{border-color:var(--navy);box-shadow:0 0 0 2px rgba(15,49,146,.18)}
+.bv-ch{display:flex;align-items:center;justify-content:space-between}.bv-ch b{font-size:17px;color:var(--navy)}
+.bv-rk{font-size:12px;font-weight:800;color:var(--muted);background:var(--bg);border-radius:999px;padding:2px 9px}.bv-rk.top{background:#FFF1E8;color:#C2410C}
+.bv-big{font-size:32px;font-weight:800;line-height:1.1;margin-top:8px;color:var(--ink)}
+.bv-big.g{color:var(--ok)}.bv-big.y{color:#B7791F}.bv-big.r{color:var(--bad)}
+.bv-bl{font-size:12.5px;color:var(--muted)}
+.bv-bar{height:7px;background:var(--bg);border-radius:7px;overflow:hidden;margin:8px 0 4px}.bv-bar i{display:block;height:100%;background:var(--navy);border-radius:7px}
+.bv-bar i.g{background:var(--ok)}.bv-bar i.y{background:#E0A526}.bv-bar i.r{background:var(--bad)}
+.bv-lns{display:grid;gap:3px;margin-top:8px}.bv-lns div{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--muted)}.bv-lns b{color:var(--ink);font-weight:700}
+.bv-tl{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);font-size:12px;line-height:1.45;display:grid;gap:4px}
+.bv-tl .up b{color:var(--ok)}.bv-tl .dn b{color:var(--bad)}.bv-tl span{color:var(--muted);font-weight:600}
+tr.bv-b td{background:#EEF2FC!important;font-weight:800;cursor:pointer;color:var(--navy)}
+tr.bv-b:hover td{background:#E1E8FA!important}
+tr.bv-b .bv-car{display:inline-block;width:14px;color:var(--orange)}
+tr.bv-b small{display:block;font-weight:600;color:var(--muted)!important;font-size:11.5px}
+tr.bv-b td.nm,tr.bv-b td:first-child{font-size:14px}
+tr.bv-st td:first-child{box-shadow:inset 3px 0 0 #C9D5F5}
 th.brc-h{white-space:nowrap;cursor:pointer}
 .ck-brs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .ck-br{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#FDE8E8;color:#B42318;border:1px solid #F5C2C0}
