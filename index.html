@@ -1761,10 +1761,10 @@ function parseMonthCell(v) {
   m = s.match(/^(\d{4})-(\d{1,2})(-\d{1,2})?/); if (m && +m[2] >= 1 && +m[2] <= 12) return m[1] + '-' + pad(m[2]);
   return null;
 }
-const TGT_COLS = ['offline', 'ea', 'wab', 'eiger', 'outlive', 'total'];
+const TGT_COLS = ['offline', 'ea', 'wab', 'eiger', 'outlive', 'total', 'consigment', 'consignment'];
 const TGT_LABEL = { offline: 'Offline', ea: 'EA', wab: 'WAB', eiger: 'Eiger', outlive: 'Outlive', total: 'Total' };
 function parseTarget(rows, hi, h, fileName) {
-  const cCode = h.indexOf('sitecode'), cName = h.indexOf('sitename');
+  const cCode = h.indexOf('sitecode'), cName = h.indexOf('sitename'), cBr = h.indexOf('branch') >= 0 ? h.indexOf('branch') : h.indexOf('subdistrict');
   let sr = -1;
   for (let i = hi; i <= Math.min(hi + 3, rows.length - 1); i++) { const hh = (rows[i] || []).map(normH); if (hh.some(x => TGT_COLS.includes(x))) { sr = i; break; } }
   if (sr < 0) throw new Error('Kolom target (Offline / EA / Eiger / Total) tidak ditemukan.');
@@ -1774,18 +1774,19 @@ function parseTarget(rows, hi, h, fileName) {
   const monthAt = new Array(width).fill(null);
   for (let i = top; i <= sr; i++) { let cur = null; const r = rows[i] || []; for (let c = 0; c < width; c++) { const m = parseMonthCell(r[c]); if (m) cur = m; if (cur && !monthAt[c] && c > cCode) monthAt[c] = cur; } }
   const cols = []; sub.forEach((x, c) => { if (TGT_COLS.includes(x)) cols.push({ c, k: x, m: monthAt[c] || '?' }); });
-  const data = {}, names = {}; let n = 0;
+  const data = {}, names = {}, brs = {}; let n = 0;
   for (let i = sr + 1; i < rows.length; i++) {
-    const r = rows[i] || []; const code = String(r[cCode] ?? '').trim();
+    const r = rows[i] || []; const code = String(r[cCode] ?? '').trim().replace(/\.0+$/, '');
     if (!/^\d{3,6}$/.test(code)) continue;
     names[code] = cName >= 0 ? String(r[cName] ?? '').replace(/\s+/g, ' ').trim() : '';
-    for (const x of cols) { const md = data[x.m] || (data[x.m] = {}); const o = md[code] || (md[code] = {}); o[x.k] = (o[x.k] || 0) + numV(r[x.c]); }
+    if (cBr >= 0) { const bm = String(r[cBr] ?? '').match(/DKI\s*0?([1-4])\b/i); if (bm) brs[code] = 'DKI 0' + bm[1]; }
+    for (const x of cols) { const md = data[x.m] || (data[x.m] = {}); const o = md[code] || (md[code] = {}), k = x.k === 'consignment' ? 'consigment' : x.k; o[k] = (o[k] || 0) + numV(r[x.c]); }
     n++;
   }
   if (!n) throw new Error('Tidak ada baris toko (Site Code) di file target.');
   /* kolom Eiger/Total berisi rumus yang belum terhitung: hitung sendiri */
   for (const m in data) for (const c in data[m]) { const o = data[m][c]; if (!o.eiger) o.eiger = (o.offline || 0) + (o.ea || 0) + (o.wab || 0); if (!o.total) o.total = o.eiger + (o.outlive || 0); }
-  return { kind: 'TGT', file: fileName, data, names, rows: n, needMonth: !!data['?'] };
+  return { kind: 'TGT', file: fileName, data, names, brs, rows: n, needMonth: !!data['?'] };
 }
 /* target tagging per head (file Breakdown Target: sheet RECAP / sheet per toko) -> total target per NIK per toko (semua brand & channel) */
 function parseRaTarget(rows, hi, h, fileName) {
@@ -9237,7 +9238,44 @@ async function deleteByLog(id) {
   catch (er) { console.error(er); toast('Gagal menghapus: ' + errMsg(er)); }
 }
 const errMsg = e => e && e.code === 'auth' ? 'password admin salah atau sudah diganti. Masuk ulang.' : e && e.code === 'busy' ? 'server sedang sibuk, coba lagi.' : ((e && e.message) || String(e));
-function renderPending() {
+/* site di file target (kolom Branch DKI 01–04) yang belum ada di daftar toko: tawarkan untuk ditambahkan sebelum disimpan */
+function pendNewSites() {
+  const A = AREA(), skip = new Set(App.newSkip || []), M = new Map();
+  for (const p of App.pending || []) { if (p.err || !p.brs) continue;
+    for (const c in p.brs) { const br = p.brs[c]; if (!BRANCHES.includes(br) || (A && A.has(c)) || (App.stores || {})[c] || skip.has(c) || M.has(c)) continue;
+      const n = String((p.names || {})[c] || '').replace(/^EIGER\s+/i, ''); M.set(c, { c, n, br, t: siteType(c, n), file: p.file }); } }
+  return [...M.values()];
+}
+function newSitesHtml() {
+  const L = pendNewSites(); if (!L.length) return '';
+  return `<div class="ns-box"><div class="ns-h"><b>🆕 ${L.length} site di file belum ada di daftar toko REG 01</b><span class="small muted">Tambahkan supaya targetnya ikut tersimpan dan tokonya tampil di dashboard. Kalau diabaikan, baris toko ini tidak disimpan.</span></div>
+    <div class="ns-list">${L.map(x => `<div class="ns-r"><b class="tn">${esc(x.c)}</b><span class="ns-n">${esc(x.n || '–')}</span>
+      <select class="inp sm" data-nsbr="${esc(x.c)}">${BRANCHES.map(b => `<option ${b === x.br ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>
+      <select class="inp sm" data-nsty="${esc(x.c)}">${TYPES.map(t => `<option value="${t}" ${t === x.t ? 'selected' : ''}>${esc(TYPE_LABEL[t])}</option>`).join('')}</select>
+      <button class="btn sm primary" data-nsadd="${esc(x.c)}">Tambahkan</button><button class="btn sm" data-nsskip="${esc(x.c)}">Abaikan</button></div>`).join('')}</div>
+    ${L.length > 1 ? `<div class="ns-f"><button class="btn sm primary" data-nsall="1">Tambahkan semua (${L.length})</button><button class="btn sm" data-nsall="0">Abaikan semua</button></div>` : ''}</div>`;
+}
+async function nsAdd(codes) {
+  const L = pendNewSites().filter(x => codes.includes(x.c)); if (!L.length) return;
+  const box = $('.ns-box'); if (box) box.style.opacity = '.55';
+  let ok = 0;
+  for (const x of L) {
+    const br = ($(`[data-nsbr="${CSS.escape(x.c)}"]`) || {}).value || x.br, ty = ($(`[data-nsty="${CSS.escape(x.c)}"]`) || {}).value || x.t;
+    try { await apiPost({ a: 'storeAdd', code: x.c, name: x.n, br, jenis: TYPE_LABEL[ty] || '' }); ok++; } catch (er) { toast('Gagal menambah ' + x.c + ': ' + errMsg(er)); }
+  }
+  try { await loadAll(); } catch (e) { }
+  App.newLoc = (App.newLoc || []).filter(x => !codes.includes(x.c));
+  toast(`✅ ${ok} site ditambahkan ke daftar toko. Tekan Simpan supaya targetnya ikut tersimpan.`, 6000);
+  render(); renderPending();
+}
+document.addEventListener('click', e => {
+  const t = e.target; if (!t || !t.closest) return;
+  const a = t.closest('[data-nsadd]'); if (a) { nsAdd([a.dataset.nsadd]); return; }
+  const k = t.closest('[data-nsskip]'); if (k) { App.newSkip = (App.newSkip || []).concat([k.dataset.nsskip]); renderPending(); return; }
+  const al = t.closest('[data-nsall]'); if (al) { const L = pendNewSites().map(x => x.c); if (al.dataset.nsall === '1') nsAdd(L); else { App.newSkip = (App.newSkip || []).concat(L); renderPending(); } }
+});
+function renderPending() { renderPending0(); const el = $('#pend'); if (el) el.insertAdjacentHTML('beforeend', newSitesHtml()); }
+function renderPending0() {
   const el = $('#pend'); if (!el) return;
   el.innerHTML = App.pending.map((p, i) => {
     if (p.err) return `<div class="pend-i"><span class="k err">Gagal</span><div><div class="f">${esc(p.file)}</div><div class="d">${esc(p.err)}</div></div><button class="btn sm" data-rmp="${i}">Hapus</button></div>`;
@@ -9341,14 +9379,15 @@ async function addFiles(files) {
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const hhmm = t => pad(Math.floor((t || 0) / 100)) + ':' + pad((t || 0) % 100);
 /* buang data toko di luar daftar toko area dari file yang akan disimpan */
-function noteNewLoc(c, n) {
-  c = String(c || '').trim(); n = String(n || '').replace(/\s+/g, ' ').trim(); const m = n.match(/\bDKI\s*0?([1-4])\b/i); if (!c || !m || !/^[0-9A-Za-z]{3,8}$/.test(c)) return;
+const siteType = (c, n) => /^9/.test(c) || /\bBAZ/i.test(n) ? 'bz' : /^5/.test(c) ? 'sr' : /flagship/i.test(n) ? 'fs' : 'st';
+function noteNewLoc(c, n, br) {
+  c = String(c || '').trim(); n = String(n || '').replace(/\s+/g, ' ').trim(); const m = (br && BRANCHES.includes(br) ? br : n).match(/\bDKI\s*0?([1-4])\b/i); if (!c || !m || !/^[0-9A-Za-z]{3,8}$/.test(c)) return;
   App.newLoc = App.newLoc || []; if ((App.newSkip || []).includes(c) || App.newLoc.some(x => x.c === c)) return;
-  App.newLoc.push({ c, n, br: 'DKI 0' + m[1], t: /^9/.test(c) ? 'bz' : /^5/.test(c) ? 'sr' : /flagship/i.test(n) ? 'fs' : 'st' });
+  App.newLoc.push({ c, n, br: 'DKI 0' + m[1], t: siteType(c, n) });
 }
 function areaFilter(p) {
   const A = AREA(); if (!A) return 0; let n = 0; const ok = c => A.has(String(c));
-  const delKeys = o => { for (const c of Object.keys(o || {})) if (!ok(c)) { noteNewLoc(c, (o[c] && (o[c].name || o[c].n)) || ((p.names || {})[c]) || ''); delete o[c]; n++; } };
+  const delKeys = o => { for (const c of Object.keys(o || {})) if (!ok(c)) { noteNewLoc(c, (o[c] && (o[c].name || o[c].n)) || ((p.names || {})[c]) || '', (p.brs || {})[c]); delete o[c]; n++; } };
   if (p.kind === 'LST') p.rows.forEach(r => { if (!ok(r[2])) noteNewLoc(r[2], r[3]); });
   if (p.kind === 'BC') p.rows.forEach(r => { if (!ok(r[0])) noteNewLoc(r[0], r[1]); });
   if (p.kind === 'DSR' || p.kind === 'INV') delKeys(p.stores);
@@ -9636,13 +9675,13 @@ async function promoTemplate(withData) {
 }
 async function downloadTemplate(m) {
   if (!m || !(await needXLSX())) return;
-  const codes = storeCodes().filter(c => sType(c) !== 'bz' || (App.tgtDetail[m] || {})[c] || (App.omni[m] || {})[c]);
+  const codes = storeCodes().filter(c => sType(c) !== 'bz' || (App.tgtDetail[m] || {})[c] || (App.omni[m] || {})[c]).sort((a, b) => ((sBr(a) || 'ZZ') + '|' + a).localeCompare((sBr(b) || 'ZZ') + '|' + b));
   const fullName = c => (App.stores[c] && App.stores[c].name) || c;
   const T = App.tgtDetail[m] || {}, O = App.omni[m] || {}, W = App.weights[m] || {};
   const label = fmtMonth(m), n = dim(m);
   /* Target Sales (format sama dengan file target kantor) */
-  const ts = [['', '', '', '', '', label], ['REGIONAL', 'SALES DISTRICT', 'SUB DISTRICT', 'SITE CODE', 'SITE NAME', 'Offline', 'EA', 'WAB', 'Eiger', 'Outlive', 'Total']];
-  codes.forEach((c, i) => { const t = T[c] || {}; const r = ts.length + 1; ts.push(['REG 01', 'DKI', sBr(c) || 'REG 01', c, fullName(c), t.offline || null, t.ea || null, t.wab || null, { f: `F${r}+G${r}+H${r}` }, t.outlive || null, { f: `I${r}+J${r}` }]); });
+  const ts = [['', '', '', '', '', '', label], ['NO', 'REGIONAL', 'SALES DISTRICT', 'SUB DISTRICT', 'SITE CODE', 'SITE NAME', 'Offline', 'EA', 'Eiger', 'Outlive', 'Total', 'CONSIGMENT'], []];
+  codes.forEach((c, i) => { const t = T[c] || {}; const r = ts.length + 1; ts.push([i + 1, 'REG 01', 'JABODETABEK-BANTEN', sBr(c) || 'REG 01', /^\d+$/.test(c) ? +c : c, fullName(c), t.offline || null, t.ea || null, { f: `G${r}+H${r}` }, t.outlive || null, { f: `I${r}+J${r}` }, t.consigment || null]); });
   /* Target OmniChannel (format sama dengan sheet monitoring) */
   const os = [['Site', 'Site Name', label], [null, '', '① ENDLESS AISLE', '② EIGERINDO VOUCHER', '③ TAX INVOICE', '④ EASAP', 'TOTAL'], [null, '', 'Target', 'Target', 'Target', 'Target', 'Target']];
   codes.forEach(c => { const o = O[c] || {}; const r = os.length + 1; os.push([/^\d+$/.test(c) ? +c : c, fullName(c), o.ea || null, o.ev || null, o.ti || null, o.es || null, { f: `SUM(C${r}:F${r})` }]); });
@@ -9661,7 +9700,7 @@ async function downloadTemplate(m) {
     for (let R = 0; R <= rg.e.r; R++) for (let C = 0; C <= rg.e.c; C++) { const a = XLSX.utils.encode_cell({ r: R, c: C }); if (!ws[a]) { if ((pctCols.includes(C) || numCols.includes(C)) && R >= 2) ws[a] = { t: 'z' }; continue; } if (pctCols.includes(C) && R >= 2) ws[a].z = '0.00%'; if (numCols.includes(C) && R >= 2) ws[a].z = '#,##0'; }
     return ws;
   };
-  XLSX.utils.book_append_sheet(wb, mk(ts, [9, 15, 13, 10, 40, 14, 14, 14, 14, 14, 14], [], [5, 6, 7, 8, 9, 10]), 'Target Sales');
+  { const w = mk(ts, [10, 16, 14, 11, 11, 41, 17, 15, 15, 15, 15, 15], [], [6, 7, 8, 9, 10, 11]); w['!merges'] = [{ s: { r: 2, c: 0 }, e: { r: 2, c: 1 } }]; XLSX.utils.book_append_sheet(wb, w, 'Target Sales'); }
   XLSX.utils.book_append_sheet(wb, mk(os, [8, 40, 18, 20, 16, 14, 16], [], [2, 3, 4, 5, 6]), 'Target OmniChannel');
   XLSX.utils.book_append_sheet(wb, mk(ws3, [12, 12, 12, 13], [2, 3], []), 'Bobot Harian');
   XLSX.utils.book_append_sheet(wb, mk(es, [10, 40, ...MS.map(() => 14)], [], MS.map((_, i) => i + 2)), 'Target EAC');
@@ -10525,6 +10564,10 @@ body.is-home .phead{display:none}
   .rv-ty{display:grid!important;grid-template-columns:repeat(3,1fr)}.rv-ty button{padding:6px 4px;font-size:12px}
   .rv-list{grid-template-columns:1fr}
 }
+.ns-box{border:1.5px solid var(--orange);background:#FFF8F3;border-radius:12px;padding:12px 14px;margin-top:10px;display:grid;gap:10px}
+.ns-h{display:grid;gap:2px}.ns-h b{color:#C2410C}
+.ns-list{display:grid;gap:6px}.ns-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+.ns-n{flex:1 1 200px;font-weight:600}.ns-f{display:flex;gap:8px;justify-content:flex-end}
 th.brc-h{white-space:nowrap;cursor:pointer}
 .ck-brs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .ck-br{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#FDE8E8;color:#B42318;border:1px solid #F5C2C0}
