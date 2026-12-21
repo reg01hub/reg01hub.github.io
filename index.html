@@ -299,6 +299,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .cov{border-collapse:separate;border-spacing:3px;font-size:11.5px}
 .cov th{font-weight:600;color:var(--muted);text-align:center;padding:0 1px;min-width:20px;font-family:var(--font-mono)}
 .cov th.st{text-align:left;min-width:170px;padding-right:8px;color:var(--ink);font-weight:700;white-space:nowrap;font-family:var(--font-body);font-size:12.5px}
+.cov th.st.site{min-width:44px;font-family:var(--font-mono);font-weight:600;color:var(--muted)}
 .cov td{width:20px;height:20px;border-radius:5px;background:var(--navy-tint)}
 .cov td.y{background:var(--navy)}
 .cov td.fut{background:transparent;border:1px dashed var(--line-strong)}
@@ -9354,8 +9355,8 @@ function renderCoverage(m) {
   const el = $('#cov'); if (!el) return;
   const codes = storeCodes().filter(c => (App.index.sales[m] || {})[c] || monthTarget(c, m) || (sType(c) !== 'bz' && App.index.stock[c])); if (!codes.length || !App.index.sales[m]) { el.innerHTML = '<p class="muted">Belum ada data penjualan.</p>'; return; }
   const n = dim(m), today = todayISO();
-  el.innerHTML = `<table class="cov"><thead><tr><th class="st">Toko</th>${Array.from({ length: n }, (_, i) => `<th>${i + 1}</th>`).join('')}<th class="st" style="padding-left:8px">Stok per</th></tr></thead><tbody>
-    ${codes.map(c => { const d = new Set(((App.index.sales[m] || {})[c] || {}).d || []); return `<tr><th class="st">${esc(sName(c))}${sType(c) === 'bz' ? ' <span class="muted small">bazaar</span>' : ''}</th>${Array.from({ length: n }, (_, i) => { const iso = m + '-' + pad(i + 1); return `<td class="${d.has(i + 1) ? 'y' : iso > today ? 'fut' : ''}" title="${esc(sName(c))} ${fmtDate(iso)}: ${d.has(i + 1) ? 'ada data' : 'belum ada'}"></td>`; }).join('')}<td class="stk">${App.index.stock[c] ? fmtDateS(App.index.stock[c].date) : '–'}</td></tr>`; }).join('')}
+  el.innerHTML = `<table class="cov"><thead><tr><th class="st site">Site</th><th class="st">Toko</th>${Array.from({ length: n }, (_, i) => `<th>${i + 1}</th>`).join('')}<th class="st" style="padding-left:8px">Stok per</th></tr></thead><tbody>
+    ${codes.map(c => { const d = new Set(((App.index.sales[m] || {})[c] || {}).d || []); return `<tr><th class="st site">${esc(c)}</th><th class="st">${esc(sName(c))}${sType(c) === 'bz' ? ' <span class="muted small">bazaar</span>' : ''}</th>${Array.from({ length: n }, (_, i) => { const iso = m + '-' + pad(i + 1); return `<td class="${d.has(i + 1) ? 'y' : iso > today ? 'fut' : ''}" title="${esc(sName(c))} ${fmtDate(iso)}: ${d.has(i + 1) ? 'ada data' : 'belum ada'}"></td>`; }).join('')}<td class="stk">${App.index.stock[c] ? fmtDateS(App.index.stock[c].date) : '–'}</td></tr>`; }).join('')}
   </tbody></table><div class="legend"><span><i style="background:var(--pine-2)"></i>Ada data penjualan</span><span><i style="background:var(--surface-2);border:1px solid var(--line)"></i>Belum ada / tidak ada transaksi</span></div>`;
 }
 async function addFiles(files) {
