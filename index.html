@@ -9335,14 +9335,18 @@ function renderPending0() {
       const mOpt = p.needMonth ? ` · bulan <input type="month" class="inp sm" data-pmonth="${i}" value="${esc(p.month || '')}"> <b style="color:var(--warn)">pilih bulan</b>` : ' · ' + ms.map(fmtMonth).join(', ');
       return `<div class="pend-i"><span class="k">Target</span><div><div class="f">${esc(p.file)}</div><div class="d">${p.rows} toko${mOpt} · Offline ${fmtRp(sumBy('offline'))} · Total ${fmtRp(sumBy('total'))}</div></div><button class="btn sm" data-rmp="${i}">Hapus</button></div>`;
     }
-    const st = Object.values(p.stores);
+    /* file nasional: yang ditampilkan & disimpan hanya toko Regional 01 (toko lain dibuang saat Simpan) */
+    const A = AREA(), all = Object.keys(p.stores), keep = A ? all.filter(c => A.has(String(c))) : all, cut = all.length - keep.length;
+    const st = keep.map(c => p.stores[c]);
     const names = st.map(s => shortName(s.name)).slice(0, 4).join(', ') + (st.length > 4 ? ' +' + (st.length - 4) : '');
+    const scopeNote = cut ? `<div class="d" style="margin-top:4px;color:var(--ok);font-weight:600">✓ File berisi ${fmtN(all.length)} toko (nasional). Yang disimpan hanya <b>${fmtN(keep.length)} toko Regional 01</b>; ${fmtN(cut)} toko di luar Regional 01 otomatis dibuang.</div>` : '';
     if (p.kind === 'DSR') {
-      const net = st.reduce((s, x) => s + x.lines.reduce((a, l) => a + l.g, 0), 0);
-      return `<div class="pend-i"><span class="k dsr">Penjualan</span><div><div class="f">${esc(p.file)}</div><div class="d">${esc(names)} · ${p.from === p.to ? fmtDate(p.from) : fmtDate(p.from) + ' – ' + fmtDate(p.to)} · ${fmtN(p.rows)} baris · bruto ${fmtRp(net)}</div></div><button class="btn sm" data-rmp="${i}">Hapus</button></div>`;
+      const net = st.reduce((s, x) => s + x.lines.reduce((a, l) => a + l.g, 0), 0), rows = st.reduce((s, x) => s + x.lines.length, 0);
+      if (!st.length) return `<div class="pend-i"><span class="k dsr">Penjualan</span><div><div class="f">${esc(p.file)}</div><div class="d" style="color:var(--bad)">Tidak ada toko Regional 01 di file ini (${fmtN(all.length)} toko di luar daftar). File ini tidak akan disimpan.</div></div><button class="btn sm" data-rmp="${i}">Hapus</button></div>`;
+      return `<div class="pend-i"><span class="k dsr">Penjualan</span><div><div class="f">${esc(p.file)}</div><div class="d">${esc(names)} · ${p.from === p.to ? fmtDate(p.from) : fmtDate(p.from) + ' – ' + fmtDate(p.to)} · ${fmtN(cut ? rows : p.rows)} baris · bruto ${cut ? 'Regional 01 ' : ''}${fmtRp(net)}</div>${scopeNote}</div><button class="btn sm" data-rmp="${i}">Hapus</button></div>`;
     }
     const pcs = st.reduce((s, x) => s + x.pcs, 0);
-    return `<div class="pend-i"><span class="k inv">Stok</span><div><div class="f">${esc(p.file)}</div><div class="d">${esc(names)} · ${fmtN(pcs)} pcs · ${fmtN(p.rows)} baris bin · tanggal stok <input type="date" class="inp sm" data-pdate="${i}" value="${esc(p.date)}">${p.dateFromName ? '' : ' <b style="color:var(--warn)">cek tanggal</b>'}</div>
+    return `<div class="pend-i"><span class="k inv">Stok</span><div><div class="f">${esc(p.file)}</div>${scopeNote}<div class="d">${esc(names)} · ${fmtN(pcs)} pcs${cut ? ' (Regional 01)' : ''} · ${fmtN(p.rows)} baris bin · tanggal stok <input type="date" class="inp sm" data-pdate="${i}" value="${esc(p.date)}">${p.dateFromName ? '' : ' <b style="color:var(--warn)">cek tanggal</b>'}</div>
       <div class="d" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">Juga dipakai untuk detention tanggal:
         ${(p.extra || []).map(d => `<span class="chip flat" style="display:inline-flex;gap:4px;align-items:center">${fmtDateS(d)} <a href="#" data-pxrm="${i}|${d}" style="color:var(--bad);text-decoration:none;font-weight:800">×</a></span>`).join('') || '<span class="muted">–</span>'}
         <input type="date" class="inp sm" data-pxadd="${i}" style="width:140px" title="Tambah tanggal libur yang disamakan dengan stok ini">
