@@ -820,7 +820,7 @@ button.pd-sz:hover{box-shadow:0 0 0 3px rgba(15,49,146,.12)}
 @media (max-width:640px){.asof{font-size:12px;padding:4px 10px;white-space:normal;text-align:left}}
 
 .pcat{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:800;background:#EEF1F7;color:var(--muted)}
-.pcat.s{background:#E7F0FF;color:#0F3192}.pcat.d{background:#FDEDE7;color:#B4451F}
+.pcat.s{background:#E7F0FF;color:#0F3192}.pcat.d{background:#FDEDE7;color:#B4451F}.pcat.x{background:#F3E8FF;color:#7E22CE}
 .pnew{display:inline-block;background:var(--ok);color:#fff;border-radius:6px;padding:0 6px;font-size:10.5px;font-weight:800;vertical-align:1px}
 .seg button small{font-weight:600;opacity:.75}
 
@@ -833,7 +833,7 @@ button.pd-sz:hover{box-shadow:0 0 0 3px rgba(15,49,146,.12)}
   .pt-cat{border:0;text-align:left;cursor:pointer;font:inherit;color:#fff;display:flex;flex-direction:column;gap:2px}.pt-cat *{color:#fff}.pt-cat:hover{filter:brightness(1.12)}
   .pt-cat.on{outline:3px solid var(--orange,#F26B21);outline-offset:-3px}
   .psc{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700}
-  .psc-S{background:#E8F0FF;color:#0F3192}.psc-D{background:#FFF0E6;color:#C2410C}.psc-P{background:#EEF2F6;color:#475569}
+  .psc-S{background:#E8F0FF;color:#0F3192}.psc-X{background:#F3E8FF;color:#7E22CE}.psc-D{background:#FFF0E6;color:#C2410C}.psc-P{background:#EEF2F6;color:#475569}
   .tg-wrap{max-height:70vh;overflow:auto}.tg-tbl td,.tg-tbl th{white-space:nowrap}.tg-tbl .tg-st{position:sticky;left:0;background:var(--surface);z-index:1;min-width:220px}
   .tg-tbl thead th{position:sticky;top:0;z-index:2}.tg-tbl thead .tg-st{z-index:3}.tg-tbl tfoot td{position:sticky;bottom:0;background:#EEF2FB;font-weight:700}
   .tg-tbl td.tg-in,.tg-tbl th.tg-in{background:#FFF7ED}.tg-tbl .tg-in input{width:140px;text-align:right;font-weight:700}.tg-proj{font-style:italic;color:var(--orange-deep)}
@@ -1349,6 +1349,12 @@ function needXLSX() {
   if (typeof XLSX !== 'undefined') return Promise.resolve(true);
   return _xlsxP || (_xlsxP = new Promise(res => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = () => res(true); sc.onerror = () => { _xlsxP = null; res(false); }; document.head.appendChild(sc); }));
 }
+/* ExcelJS (untuk template dengan dropdown & warna header) baru diunduh saat membuat template */
+let _xjsP = null;
+function needExcelJS() {
+  if (typeof ExcelJS !== 'undefined') return Promise.resolve(true);
+  return _xjsP || (_xjsP = new Promise(res => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'; sc.onload = () => res(true); sc.onerror = () => { _xjsP = null; res(false); }; document.head.appendChild(sc); }));
+}
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1424,6 +1430,7 @@ function detectSheet(rows, fileName) {
     /* master katalog */
     if (h.includes('sellersku') && h.some(x => /^gambar\d+$/.test(x))) return parsePhoto(rows, i, h, fileName);
     /* list promo bertingkat (nama sheet berisi "BUY 1 30%, BUY 2 50%" / "BELI 1 … BELI 2 …"), tanpa kolom diskon */
+    if (h.some(x => ['skuartikel', 'skuatauartikel', 'jenispromo', 'namapromo'].includes(x)) && !h.includes('orderno')) return parsePromoSimple(rows, i, h, fileName);
     if ((h.includes('article') || h.includes('sku')) && !h.includes('orderno') && !(h.includes('disc') || h.includes('diskon') || h.includes('discount')) && promoTierOf(fileName)) return parsePromoTier(rows, i, h, fileName);
     if ((h.includes('disc') || h.includes('diskon') || h.includes('discount')) && (h.includes('article') || h.includes('sku')) && !h.includes('orderno')) return parsePromoList(rows, i, h, fileName);
     if (h.includes('article') && h.includes('crosssite') && h.includes('locamount') && (h.includes('descgeneric') || h.includes('genericcode'))) return parseMasterArt(rows, i, h, fileName);
@@ -1558,8 +1565,8 @@ function parsePhoto(rows, hi, h, fileName) {
   return P;
 }
 /* kategori list promo: SMDS = Selected brand utama; DCNP = Selected DC / Selected Outlive (template: tulis SMDS atau DCNP) */
-const promoCat = v => { const s = cellStr(v).toUpperCase(); if ((/SMDS/.test(s) || s.includes(BRN))) return 'S'; if (/DCNP|(^|[^A-Z])DC([^A-Z]|$)|OUTLIVE|(^|[^A-Z])ND([^A-Z]|$)/.test(s)) return 'D'; return ''; };
-const PCAT = { S: 'SMDS', D: 'DCNP', '': 'Tanpa kategori' };
+const promoCat = v => { const s = cellStr(v).toUpperCase(); if (/NEXT\s*-?\s*DCNP|NEXT\s*DC\b/.test(s)) return 'X'; if ((/SMDS/.test(s) || s.includes(BRN))) return 'S'; if (/DCNP|(^|[^A-Z])DC([^A-Z]|$)|OUTLIVE|(^|[^A-Z])ND([^A-Z]|$)/.test(s)) return 'D'; return ''; };
+const PCAT = { S: 'SMDS', X: 'Next DCNP', D: 'DCNP', '': 'Tanpa kategori' };
 function parsePromoList(rows, hi, h, fileName) {
   const C = { sku: colIdx(h, 'sku', 'article', 'kodesku', 'skucode'), cs: colIdx(h, 'artikelwarna', 'crosssite'), n: colIdx(h, 'namaartikel', 'articledescription', 'nama', 'deskripsi'),
     l2: colIdx(h, 'mclv2', 'lv2description', 'lv2'), l3: colIdx(h, 'mclv3', 'lv3description', 'lv3'), l4: colIdx(h, 'mclv4', 'lv4description', 'lv4'),
@@ -1567,7 +1574,7 @@ function parsePromoList(rows, hi, h, fileName) {
   if (C.sku < 0 || C.d < 0) throw new Error('Kolom SKU / Diskon tidak ditemukan di list promo.');
   const g = (r, i) => i >= 0 ? cellStr(r[i]) : '';
   let title = ''; for (let i = 0; i < hi && !title; i++) title = (rows[i] || []).map(cellStr).find(v => v.length > 10) || '';
-  const skus = {}, cnt = { S: 0, D: 0, '': 0 }; let n = 0, bad = 0;
+  const skus = {}, cnt = { S: 0, X: 0, D: 0, '': 0 }; let n = 0, bad = 0;
   for (let i = hi + 1; i < rows.length; i++) {
     const r = rows[i]; if (!r) continue;
     const sku = cellStr(r[C.sku]); if (!/^\d{12}$/.test(sku)) continue;
@@ -1578,6 +1585,46 @@ function parsePromoList(rows, hi, h, fileName) {
   }
   if (!n) throw new Error('Tidak ada baris SKU 12 digit dengan diskon di list promo.');
   return { kind: 'PRM', file: fileName, skus, rows: n, bad, cnt, title, month: monthOfName(fileName) || todayISO().slice(0, 7), mode: '' };
+}
+/* ===== Template List Promo sederhana: SKU / Artikel · Diskon (%) · Jenis Promo · Kategori · Mulai Berlaku =====
+   SKU/Artikel boleh: SKU 12 digit, artikel-warna (910001201.KHK = semua ukuran), atau artikel 9 digit (= semua warna & ukuran).
+   Nama, kategori produk & harga diambil dari Master Artikel. Jenis: Satuan (wajib isi diskon) · Bertingkat Beli 1 x% Beli 2 y% · Campuran. */
+const PJ = { S: 'Satuan', B: 'Bertingkat', C: 'Campuran' };
+const pjLabel = (j, d1, d2) => j === 'B' || (j === 'C' && d2) ? `${PJ[j]} Beli 1 ${d1}% Beli 2 ${d2}%` : PJ[j] || 'Satuan';
+function parsePromoSimple(rows, hi, h, fileName) {
+  const C = { code: colIdx(h, 'skuartikel', 'skuatauartikel', 'artikelsku', 'sku', 'artikel', 'article'), d: colIdx(h, 'diskon', 'disc', 'discount'), j: colIdx(h, 'jenispromo', 'namapromo', 'jenis', 'tipepromo'), c: colIdx(h, 'kategori', 'category', 'remark'), s: colIdx(h, 'mulaiberlaku', 'tanggalmulai', 'startdate', 'mulai') };
+  if (C.code < 0) throw new Error('Kolom SKU / Artikel tidak ditemukan di list promo.');
+  const MI = (App.mst && App.mst.master && App.mst.master.items) || null, by9 = {};
+  if (MI) for (const k in MI) (by9[k.slice(0, 9)] || (by9[k.slice(0, 9)] = [])).push(k);
+  const skusOf = k => Object.keys(MI[k][7] || {}).map(sf => sf.length === 12 ? sf : k.slice(0, 9) + sf);
+  const keyOfSku = sku => (by9[sku.slice(0, 9)] || []).find(k => { const A = MI[k][7] || {}; return sku.slice(9) in A || sku in A; });
+  const skus = {}, cnt = { S: 0, X: 0, D: 0, '': 0 }, miss = [], jc = { S: 0, B: 0, C: 0 }; let n = 0, bad = 0, tier = null;
+  for (let i = hi + 1; i < rows.length; i++) {
+    const r = rows[i]; if (!r) continue;
+    const code = cellStr(r[C.code]).toUpperCase().replace(/\s+/g, ''); if (!code) continue;
+    /* daftar SKU dari kode */
+    let list = [];
+    if (/^\d{12}$/.test(code)) list = [[code, MI ? keyOfSku(code) : null]];
+    else if (/^\d{9}\.[A-Z0-9-]+$/.test(code)) { const k = MI && Object.keys(MI).find(x => x.toUpperCase() === code); if (k) list = skusOf(k).map(sku => [sku, k]); }
+    else if (/^\d{9}$/.test(code)) { for (const k of (by9[code] || [])) list.push(...skusOf(k).map(sku => [sku, k])); }
+    if (!list.length) { miss.push(code); continue; }
+    /* jenis & diskon */
+    const jt = C.j >= 0 ? cellStr(r[C.j]) : '', jl = jt.toLowerCase(), tp = promoTierOf(jt) || promoTierOf(cellStr(r[C.d]).replace(/\s*[\/\-]\s*/, '% BELI 2 ').replace(/^/, 'BELI 1 '));
+    const j = /bertingkat|tier/.test(jl) ? 'B' : /campur|mix/.test(jl) ? 'C' : 'S';
+    let d = numV(r[C.d]); if (d > 0 && d <= 1) d *= 100; d = Math.round(d * 10) / 10;
+    let t = 0, d2 = 0;
+    if (j === 'B' || (j === 'C' && tp)) { const T = tp || tier || { d1: 30, d2: 50 }; d = T.d1; d2 = T.d2; t = 1; if (!tier) tier = { d1: T.d1, d2: T.d2 }; }
+    else if (!(d > 0 && d < 100)) { bad++; continue; }
+    const c = C.c >= 0 ? promoCat(r[C.c]) : 'S', s = C.s >= 0 ? cellISO(r[C.s]) : '';
+    jc[j]++;
+    for (const [sku, k0] of list) {
+      const k = k0 || mstKey('', sku, ''), x = MI && MI[k], dup = sku in skus; if (dup) cnt[skus[sku].c]--;
+      skus[sku] = Object.assign({ key: k, d, p: x ? x[6] : 0, c, n: x ? x[0] : '', l2: x ? x[1] : '', l3: x ? x[2] : '', l4: x ? x[3] : '', s, j }, t ? { t, d2 } : {});
+      cnt[c]++; if (!dup) n++;
+    }
+  }
+  if (!n) throw new Error(MI ? 'Tidak ada SKU / artikel yang dikenali di list promo' + (miss.length ? ' (' + miss.slice(0, 5).join(', ') + (miss.length > 5 ? ' …' : '') + ' tidak ada di Master Artikel)' : '') + '.' : 'Master Artikel belum ada. Upload Master Artikel dulu supaya kode artikel bisa diuraikan menjadi SKU.');
+  return Object.assign({ kind: 'PRM', file: fileName, skus, rows: n, bad, cnt, miss, jc, simple: true, title: '', month: monthOfName(fileName) || todayISO().slice(0, 7), mode: '' }, tier ? { tier } : {});
 }
 /* promo bertingkat: persentase beli 1 & beli 2 dibaca dari nama sheet; BAZ / FS di nama sheet = hanya berlaku di Bazaar & Factory Store */
 function promoTierOf(label) {
@@ -1591,7 +1638,7 @@ function parsePromoTier(rows, hi, h, fileName) {
     p: colIdx(h, 'harganormal', 'locamount', 'harga', 'price'), c: colIdx(h, 'kategori', 'remark', 'remarks', 'category') };
   const g = (r, i) => i >= 0 ? cellStr(r[i]) : '';
   let title = ''; for (let i = 0; i < hi && !title; i++) title = (rows[i] || []).map(cellStr).find(v => v.length > 10) || '';
-  const skus = {}, cnt = { S: 0, D: 0, '': 0 }; let n = 0;
+  const skus = {}, cnt = { S: 0, X: 0, D: 0, '': 0 }; let n = 0;
   for (let i = hi + 1; i < rows.length; i++) {
     const r = rows[i]; if (!r) continue;
     const sku = cellStr(r[C.sku]); if (!/^\d{12}$/.test(sku)) continue;
@@ -1617,7 +1664,7 @@ function promoJoin(list) {
       if (!o || rank(x) > rank(o)) skus[sku] = x;
     }
   }
-  const cnt = { S: 0, D: 0, '': 0 }; for (const sku in skus) { cnt[skus[sku].c]++; if (!skus[sku].t && skus[sku].d > maxD) maxD = skus[sku].d; }
+  const cnt = { S: 0, X: 0, D: 0, '': 0 }; for (const sku in skus) { cnt[skus[sku].c]++; if (!skus[sku].t && skus[sku].d > maxD) maxD = skus[sku].d; }
   const title = [maxD ? 'Diskon hingga ' + Math.round(maxD) + '%' : '', tier ? 'beli 2 diskon ' + tier.d2 + '%' : ''].filter(Boolean).join(' · ');
   return Object.assign({}, P, { file: String(P.file).split('›')[0].trim(), skus, rows: Object.keys(skus).length, bad: list.reduce((a, p) => a + (p.bad || 0), 0), cnt, tier, parts, title: title ? title[0].toUpperCase() + title.slice(1) : P.title, mode: 'replace', multi: true });
 }
@@ -1626,7 +1673,7 @@ function promoJoin(list) {
    merge   = tambahan / update pertengahan bulan: SKU baru ditambahkan, diskon yang berubah diperbarui (diskon lama dicatat), SKU yang tidak ada di file tetap berlaku */
 function promoSkuMap() {
   const P = App.mst.promo; if (!P || P.src !== 'hub') return {};
-  const out = {}; for (const key in P.items) { const it = P.items[key]; for (const sku in it.a) out[sku] = Object.assign({ key, d: it.a[sku] || it.d, p: it.p, c: it.c || '', s: it.s || '', pd: it.pd ?? null, u: it.u || '', n: it.n, l2: it.l2, l3: it.l3, l4: it.l4 }, it.t ? { t: it.t, d2: it.d2 } : {}); }
+  const out = {}; for (const key in P.items) { const it = P.items[key]; for (const sku in it.a) out[sku] = Object.assign({ key, d: it.a[sku] || it.d, p: it.p, c: it.c || '', s: it.s || '', pd: it.pd ?? null, u: it.u || '', n: it.n, l2: it.l2, l3: it.l3, l4: it.l4 }, it.t ? { t: it.t, d2: it.d2 } : {}, it.j ? { j: it.j } : {}); }
   return out;
 }
 const promoEndDef = m => { const [y, mo] = String(m || todayISO().slice(0, 7)).split('-').map(Number); return y + '-' + pad(mo) + '-' + pad(new Date(y, mo, 0).getDate()); };
@@ -1646,7 +1693,7 @@ function promoMerge(old, nw, mode, today, id) {
 function promoPack(map, meta) {
   const items = {};
   for (const sku in map) {
-    const x = map[sku], it = items[x.key] || (items[x.key] = { d: x.d, p: x.p, c: x.c, s: x.s, pd: x.pd ?? null, u: x.u || '', n: x.n, l2: x.l2, l3: x.l3, l4: x.l4, a: {} });
+    const x = map[sku], it = items[x.key] || (items[x.key] = Object.assign({ d: x.d, p: x.p, c: x.c, s: x.s, pd: x.pd ?? null, u: x.u || '', n: x.n, l2: x.l2, l3: x.l3, l4: x.l4, a: {} }, x.j ? { j: x.j } : {}));
     if (x.p > it.p) it.p = x.p; if (x.s > it.s) it.s = x.s; if (x.u) it.u = x.u; if (x.pd != null && it.pd == null) it.pd = x.pd; if (!it.c && x.c) it.c = x.c;
     if (x.t && (!it.t || x.t < it.t)) { it.t = x.t; it.d2 = x.d2; }
     it.a[sku.slice(0, 9) === x.key.slice(0, 9) ? sku.slice(9) : sku] = x.d === it.d ? 0 : x.d;
@@ -4430,7 +4477,7 @@ function pagePromoStock(view) {
     { k: 'name', label: 'Toko', h: r => `<span class="nm">${esc(r.name)}</span><span class="sub">${esc(r.c)}</span>` }, { k: 'n', label: 'Artikel', r: 1, h: r => fmtN(r.n) }, { k: 'pcs', label: 'Stok', r: 1, h: r => fmtN(r.pcs) },
     { k: 'share', label: '% stok toko', r: 1, h: r => fmtPct(r.share, 1) }, { k: 'val', label: 'Nilai', r: 1, h: r => fmtRp(r.val) }] });
   $('#psArtT').innerHTML = tbl('psArt', { rows: [...byK.values()].map(x => { const sd = soldOf(x.rs); return { art: x.art, n: x.n, color: x.color, d: x.d, p: x.p, l4: x.l4, cat: x.cat, pd: x.pd, nw: x.nw, pcs: x.pcs, ns: x.stores.size, q: sd.q, val: x.pcs * x.p }; }), sort: { k: 'pcs', dir: 'desc' }, limit: 30, onRow: r => openProduct(r.art, st || null), cols: [
-    { k: 'n', label: 'Artikel', h: r => prodCell(r.art, r.n + ' · ' + r.color, r.art + ' · ' + r.l4) }, { k: 'cat', label: 'Kategori', h: r => `<span class="pcat ${r.cat === 'S' ? 's' : r.cat === 'D' ? 'd' : ''}">${esc(PCAT[r.cat || ''])}</span>` },
+    { k: 'n', label: 'Artikel', h: r => prodCell(r.art, r.n + ' · ' + r.color, r.art + ' · ' + r.l4) }, { k: 'cat', label: 'Kategori', h: r => `<span class="pcat ${r.cat === 'S' ? 's' : r.cat === 'D' ? 'd' : r.cat === 'X' ? 'x' : ''}">${esc(PCAT[r.cat || ''])}</span>` },
     { k: 'd', label: 'Diskon', r: 1, h: r => `${r.nw ? '<span class="pnew">BARU</span> ' : ''}${r.pd != null ? `<s class="muted small">${r.pd}%</s> → ` : ''}<span class="disc">${r.d}%</span>` },
     { k: 'p', label: 'Harga', r: 1, h: r => `<span style="text-decoration:line-through;color:var(--muted)">${fmtRp(r.p)}</span><span class="sub">${fmtRp(r.p * (1 - r.d / 100))}</span>` },
     { k: 'pcs', label: 'Stok', r: 1, h: r => `<b>${fmtN(r.pcs)}</b>` }, { k: 'ns', label: 'Toko', r: 1, h: r => fmtN(r.ns) }, { k: 'q', label: 'Terjual', r: 1, h: r => fmtN(r.q) }, { k: 'val', label: 'Nilai stok', r: 1, h: r => fmtRp(r.val) }] });
@@ -6756,7 +6803,7 @@ function pageStore(view) {
 
 /* ================= halaman: produk ================= */
 /* ================= Produk: fokus stok (qty & value per MC Lv2/Lv3/Lv4, artikel, SKU, SMDS/DCNP) ================= */
-const PSC = { S: 'SMDS', D: 'DCNP', P: 'Promo', N: 'Normal' };
+const PSC = { S: 'SMDS', X: 'Next DCNP', D: 'DCNP', P: 'Promo', N: 'Normal' };
 const pscBadge = k => k === 'N' ? '<span class="muted small">Normal</span>' : `<span class="psc psc-${k}">${PSC[k]}</span>`;
 /* cadangan harga bila SKU belum ada di Master Artikel: harga jual normal (gross ÷ qty) dari DSR yang sudah dimuat */
 function salePx(sku) {
@@ -6770,12 +6817,12 @@ function prodStockBase(codes) {
     for (const sku in S.items) { const t = S.items[sku][0]; if (!(t > 0) || isPB(sku)) continue;
       const a = artOf(sku); let x = m.get(a);
       if (!x) { const inf = artInfo(a), ms = App.mst.status === 'ok' ? artMaster(a) : null;
-        x = { art: a, name: inf.name, l2: (ms && ms.l2) || inf.c2 || '–', l3: (ms && ms.l3) || inf.c3 || '–', l4: (ms && ms.l4) || inf.c4 || '–', gd: inf.gd || '', price: inf.price || 0, q: 0, v: 0, sk: new Set(), st: new Set(), cq: { S: 0, D: 0, P: 0, N: 0 }, cv: { S: 0, D: 0, P: 0, N: 0 }, d: 0, noP: 0 }; m.set(a, x); }
-      const pr = MS.psku && MS.psku.get(sku), k = pr ? (pr.c === 'S' || pr.c === 'D' ? pr.c : 'P') : 'N', p = priceOfSku(sku) || x.price || salePx(sku);
+        x = { art: a, name: inf.name, l2: (ms && ms.l2) || inf.c2 || '–', l3: (ms && ms.l3) || inf.c3 || '–', l4: (ms && ms.l4) || inf.c4 || '–', gd: inf.gd || '', price: inf.price || 0, q: 0, v: 0, sk: new Set(), st: new Set(), cq: { S: 0, X: 0, D: 0, P: 0, N: 0 }, cv: { S: 0, X: 0, D: 0, P: 0, N: 0 }, d: 0, noP: 0 }; m.set(a, x); }
+      const pr = MS.psku && MS.psku.get(sku), k = pr ? (pr.c === 'S' || pr.c === 'D' || pr.c === 'X' ? pr.c : 'P') : 'N', p = priceOfSku(sku) || x.price || salePx(sku);
       if (!p) x.noP += t;
       x.q += t; x.v += t * p; x.sk.add(sku); x.st.add(c); x.cq[k] += t; x.cv[k] += t * p; if (pr && pr.d > x.d) x.d = pr.d;
     } }
-  const rows = [...m.values()].map(x => { const ks = ['S', 'D', 'P'].filter(k => x.cq[k] > 0); x.cat = ks.length ? ks[0] : 'N'; x.part = ks.length && x.cq.N > 0; x.nSku = x.sk.size; x.nSt = x.st.size; return x; });
+  const rows = [...m.values()].map(x => { const ks = ['S', 'X', 'D', 'P'].filter(k => x.cq[k] > 0); x.cat = ks.length ? ks[0] : 'N'; x.part = ks.length && x.cq.N > 0; x.nSku = x.sk.size; x.nSt = x.st.size; return x; });
   return (App.cache[key] = rows);
 }
 function pageProduct(view) {
@@ -9104,7 +9151,7 @@ function pageAdmin(view) {
       <div class="pend" id="pend"></div>
       <div class="note" style="margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><span><b>Template target bulanan</b> — satu file berisi sheet Target Sales, Target OmniChannel, Bobot Harian, dan Target EAC (Jan–Des), sudah terisi daftar toko & tanggal. Isi angkanya, lalu upload sekali.</span>
         <input type="month" id="tplM" class="inp sm" value="${esc(addMonths((App.lastDate || todayISO()).slice(0, 7), (+(App.lastDate || todayISO()).slice(8)) >= 20 ? 1 : 0))}"><button class="btn sm primary" id="tplBtn">Download template</button></div>
-      <div class="note" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><span><b>List Artikel Promo (DCNP/SMDS)</b> — file HO bisa langsung diupload. Bila formatnya berbeda, salin ke template ini (kolom wajib: <b>SKU</b>, <b>Diskon (%)</b>, <b>Kategori</b> SMDS/DCNP). Saat upload, pilih <b>Ganti seluruh list</b> untuk list bulan baru atau <b>Tambahan / update diskon</b> untuk susulan di tengah bulan.</span>
+      <div class="note" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><span><b>List Artikel Promo (SMDS / Next DCNP / DCNP)</b> — template cukup 5 kolom: <b>SKU / Artikel</b> (SKU 12 digit, artikel-warna, atau artikel 9 digit), <b>Diskon (%)</b> (opsional untuk bertingkat), <b>Jenis Promo</b> & <b>Kategori</b> (dropdown), <b>Mulai Berlaku</b>. Nama, kategori produk & harga diambil dari Master Artikel. File HO lama tetap bisa diupload. Saat upload pilih <b>Ganti seluruh list</b> untuk list bulan baru atau <b>Tambahan / update diskon</b> untuk susulan.</span>
         <button class="btn sm primary" id="tplPromo">Template List Promo</button>${App.mst.promo && App.mst.promo.src === 'hub' ? '<button class="btn sm" id="dlPromo">Download list promo aktif</button>' : ''}</div>
       <div class="row-act"><button class="btn primary" id="saveBtn" ${App.pending.some(p => !p.err) ? '' : 'disabled'}>Simpan ke database</button><button class="btn" id="clrBtn" ${App.pending.length ? '' : 'disabled'}>Kosongkan daftar</button><span id="saveMsg" class="small muted"></span></div>
       <p class="small muted" style="margin-top:10px">File yang diupload bersamaan digabung otomatis, jadi DSR boleh dipecah per toko, per tanggal, atau per bagian. Tanggal yang sama untuk toko yang sama di upload berikutnya akan diganti dengan data baru, jadi aman upload ulang. Untuk stok, yang disimpan hanya snapshot terbaru tiap toko.</p></section>
@@ -9290,8 +9337,9 @@ function renderPending0() {
     if (p.kind === 'PRM') {
       const mode = p.mode || promoDefaultMode(p), old = promoSkuMap(), R = promoMerge(old, p.skus, mode, todayISO(), ''), st = R.st, keys = new Set(Object.values(p.skus).map(x => x.key)).size;
       return `<div class="pend-i"><span class="k" style="background:#C0392B;color:#fff">List Promo</span><div><div class="f">${esc(p.file)}</div>
-        <div class="d">${fmtN(keys)} artikel-warna · ${fmtN(p.rows)} SKU · <b>SMDS ${fmtN(p.cnt.S)}</b> · <b>DCNP ${fmtN(p.cnt.D)}</b>${p.cnt[''] ? ` · <b style="color:var(--warn)">${fmtN(p.cnt[''])} tanpa kategori</b>` : ''}${p.bad ? ` · ${fmtN(p.bad)} baris diskon kosong dilewati` : ''} · bulan <input type="month" class="inp sm" data-pmonth="${i}" value="${esc(p.month)}"> · berlaku s/d <input type="date" class="inp sm" data-pend="${i}" value="${esc(p.end || promoEndDef(p.month))}"></div>
-        ${p.parts && p.parts.length > 1 || p.tier ? `<div class="d" style="margin-top:4px">${(p.parts || []).map(x => `<b>${esc(x.nm)}</b>: ${fmtN(x.n)} SKU, ${x.t === 1 ? `beli 1 diskon ${p.tier.d1}%, beli 2 diskon ${p.tier.d2}% di <u>semua toko</u>` : x.t === 2 ? `beli 1 diskon ${p.tier.d1}%, beli 2 diskon ${p.tier.d2}% <u>hanya di Bazaar &amp; Factory Store</u>` : 'diskon sesuai kolom Disc di semua toko'}`).join('<br>')}</div>` : ''}
+        <div class="d">${fmtN(keys)} artikel-warna · ${fmtN(p.rows)} SKU · <b>SMDS ${fmtN(p.cnt.S)}</b>${p.cnt.X ? ` · <b>Next DCNP ${fmtN(p.cnt.X)}</b>` : ''} · <b>DCNP ${fmtN(p.cnt.D)}</b>${p.cnt[''] ? ` · <b style="color:var(--warn)">${fmtN(p.cnt[''])} tanpa kategori</b>` : ''}${p.bad ? ` · ${fmtN(p.bad)} baris diskon kosong dilewati` : ''} · bulan <input type="month" class="inp sm" data-pmonth="${i}" value="${esc(p.month)}"> · berlaku s/d <input type="date" class="inp sm" data-pend="${i}" value="${esc(p.end || promoEndDef(p.month))}"></div>
+        ${p.simple ? `<div class="d" style="margin-top:4px">Jenis promo (baris file): ${Object.entries(p.jc || {}).filter(([, v]) => v).map(([k, v]) => `<b>${esc(k === 'B' && p.tier ? pjLabel('B', p.tier.d1, p.tier.d2) : PJ[k])}</b> ${fmtN(v)}`).join(' · ')}${(p.miss || []).length ? ` · <b style="color:var(--warn)">${fmtN(p.miss.length)} kode tidak ada di Master Artikel</b> <span class="muted">(${esc(p.miss.slice(0, 4).join(', '))}${p.miss.length > 4 ? ' …' : ''})</span>` : ''}</div>` : ''}
+        ${!p.simple && (p.parts && p.parts.length > 1 || p.tier) ? `<div class="d" style="margin-top:4px">${(p.parts || []).map(x => `<b>${esc(x.nm)}</b>: ${fmtN(x.n)} SKU, ${x.t === 1 ? `beli 1 diskon ${p.tier.d1}%, beli 2 diskon ${p.tier.d2}% di <u>semua toko</u>` : x.t === 2 ? `beli 1 diskon ${p.tier.d1}%, beli 2 diskon ${p.tier.d2}% <u>hanya di Bazaar &amp; Factory Store</u>` : 'diskon sesuai kolom Disc di semua toko'}`).join('<br>')}</div>` : ''}
         <div class="d" style="margin-top:6px"><select class="inp sm" data-pmode="${i}"><option value="merge" ${mode === 'merge' ? 'selected' : ''}>➕ Tambahan / update diskon (pertengahan bulan)</option><option value="replace" ${mode === 'replace' ? 'selected' : ''}>🔄 Ganti seluruh list (list bulan baru)</option></select>
         <span>Dibanding list sekarang: <b style="color:var(--ok)">${fmtN(st.add)} baru</b> · <b style="color:#1B5FD6">${fmtN(st.up)} diskon naik</b> · ${fmtN(st.down)} diskon turun · ${fmtN(st.same)} sama${mode === 'replace' ? ` · <b style="color:var(--bad)">${fmtN(st.del)} dihapus</b>` : ' · artikel lain tetap berlaku'}</span></div></div><button class="btn sm" data-rmp="${i}">Hapus</button></div>`;
     }
@@ -9511,8 +9559,8 @@ async function saveAll() {
         const upd = (mode === 'merge' && P0 ? (P0.upd || []) : []).concat([Object.assign({ id, at: todayISO(), file: p.file, mode }, R.st)]).slice(-15);
         const end = p.end || (mode === 'merge' && P0 && P0.end) || promoEndDef(p.month), tier = p.tier || (mode === 'merge' && P0 && P0.tier) || null;
         const obj = promoPack(R.map, Object.assign({ month: p.month, title: (mode === 'merge' && P0 && P0.title) || p.title || 'List artikel promo', upd, end }, tier ? { tier } : {}));
-        const cnt = { S: 0, D: 0 }; for (const k in obj.items) if (obj.items[k].c) cnt[obj.items[k].c] = (cnt[obj.items[k].c] || 0) + 1;
-        await mstSave('promo', obj, { label: 'List promo', file: p.file, month: p.month, mode, keys: Object.keys(obj.items).length, smds: cnt.S, dcnp: cnt.D, add: R.st.add, up: R.st.up }, say);
+        const cnt = { S: 0, X: 0, D: 0 }; for (const k in obj.items) if (obj.items[k].c) cnt[obj.items[k].c] = (cnt[obj.items[k].c] || 0) + 1;
+        await mstSave('promo', obj, { label: 'List promo', file: p.file, month: p.month, mode, keys: Object.keys(obj.items).length, smds: cnt.S, ndcnp: cnt.X, dcnp: cnt.D, add: R.st.add, up: R.st.up }, say);
         logs.push({ id: uid(), scope: {}, at: now, kind: 'PRM', file: p.file, stores: '–', info: 'list promo ' + fmtMonth(p.month) + (mode === 'merge' ? ` (tambahan: ${R.st.add} baru, ${R.st.up} naik, ${R.st.down} turun)` : ` (list baru: ${Object.keys(obj.items).length} artikel-warna)`) });
       }
       mstSaved = true;
@@ -9651,32 +9699,53 @@ async function deleteStoreMonth() {
 /* template target bulanan: Target Sales + Target OmniChannel + Bobot Harian dalam satu file */
 /* template list promo (atau list promo aktif untuk diedit lalu diupload ulang) */
 async function promoTemplate(withData) {
-  if (!(await needXLSX())) return;
-  const head = ['SKU', 'Artikel-Warna', 'Nama Artikel', 'MC Lv2', 'MC Lv3', 'MC Lv4', 'Harga Normal', 'Diskon (%)', 'Kategori', 'Mulai Berlaku'];
+  const JOPT = ['Satuan', 'Bertingkat Beli 1 30% Beli 2 50%', 'Campuran'], COPT = ['SMDS', 'Next DCNP', 'DCNP'];
   let rows;
-  if (withData) { const M = promoSkuMap(); rows = Object.keys(M).sort().map(sku => { const x = M[sku]; return [sku, x.key, x.n, x.l2, x.l3, x.l4, x.p, x.d, PCAT[x.c] === 'Tanpa kategori' ? '' : PCAT[x.c], x.s || '']; }); }
-  else rows = [['910001201006', '910001201.KHK', 'C.1989 FREE WAY, KHK, L', 'LIFESTYLE', 'APPAREL', 'PANTS', 419000, 40, 'SMDS', ''], ['910001567016', '910001567.OLI', 'K.POLO NEW LOGO, OLI, S', 'MOUNTAINEERING', 'APPAREL', 'TOP', 249000, 20, 'DCNP', ''], ['910008424001', '910008424.OLI', 'LACERTA MEN, OLI, 41', 'MOUNTAINEERING', 'FOOTWEAR', 'SANDAL', 579000, 30, 'DCNP', todayISO()]];
-  const ws = XLSX.utils.aoa_to_sheet([head, ...rows]); ws['!cols'] = [16, 16, 34, 16, 14, 14, 13, 11, 11, 13].map(w => ({ wch: w }));
-  for (let r = 1; r <= rows.length; r++) { const c = XLSX.utils.encode_cell({ r, c: 0 }); if (ws[c]) { ws[c].t = 's'; ws[c].v = String(ws[c].v); } }
-  const info = XLSX.utils.aoa_to_sheet([
-    ['Petunjuk Template List Artikel Promo'], [],
-    ['Kolom', 'Wajib?', 'Keterangan'],
-    ['SKU', 'Wajib', 'Kode artikel lengkap 12 digit, satu baris per SKU (per ukuran). Format kolom Text supaya angka tidak berubah.'],
-    ['Artikel-Warna', 'Opsional', 'Contoh 910001201.KHK. Bila kosong diambil dari nama artikel (bagian warna).'],
-    ['Nama Artikel', 'Opsional', 'Format "NAMA, WARNA, UKURAN" seperti di sistem.'],
-    ['MC Lv2 / Lv3 / Lv4', 'Opsional', 'Kategori produk. Bila kosong diambil dari Master Artikel.'],
-    ['Harga Normal', 'Opsional', 'Harga sebelum diskon. Bila kosong diambil dari Master Artikel.'],
-    ['Diskon (%)', 'Wajib', 'Boleh 30 atau 0,3 (sama-sama 30%).'],
-    ['Kategori', 'Wajib', 'SMDS (Selected brand utama) atau DCNP (Selected DC / Selected Outlive). File HO dengan kolom Remark juga dikenali otomatis.'],
-    ['Mulai Berlaku', 'Opsional', 'Tanggal mulai diskon (YYYY-MM-DD). Bila kosong = tanggal upload.'], [],
-    ['Cara upload'],
-    ['1. Awal bulan: upload list lengkap, pilih "Ganti seluruh list (list bulan baru)".'],
-    ['2. Tengah bulan (artikel tambahan / diskon naik): cukup upload SKU yang baru atau berubah, pilih "Tambahan / update diskon".'],
-    ['   SKU baru ditambahkan, diskon yang berubah diperbarui (diskon lama dicatat), artikel lain tetap berlaku.'],
-    ['3. Nama file sebaiknya memuat bulan, misal 2026.11_LIST_PROMO.xlsx, supaya bulan terisi otomatis.']]);
-  info['!cols'] = [{ wch: 22 }, { wch: 10 }, { wch: 110 }];
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'List Promo'); XLSX.utils.book_append_sheet(wb, info, 'Petunjuk');
+  if (withData) {
+    const P = App.mst.promo, rs = [];
+    for (const key in (P && P.items) || {}) { const it = P.items[key], diff = Object.keys(it.a).filter(sf => it.a[sf]), jl = it.t ? pjLabel(it.j === 'C' ? 'C' : 'B', it.d, it.d2) : PJ[it.j || 'S'], cat = it.c ? PCAT[it.c] : '';
+      if (!diff.length) rs.push([key, it.t ? null : it.d, jl, cat, it.s || '']);
+      else for (const sf in it.a) rs.push([sf.length === 12 ? sf : key.slice(0, 9) + sf, it.a[sf] || it.d, jl, cat, it.s || '']); }
+    rows = rs.sort((x, y) => String(x[0]).localeCompare(String(y[0])));
+  } else rows = [['910001201.KHK', 40, 'Satuan', 'SMDS', ''], ['910001567', 20, 'Satuan', 'DCNP', ''], ['910008424001', null, 'Bertingkat Beli 1 30% Beli 2 50%', 'Next DCNP', todayISO()]];
+  const head = ['SKU / Artikel', 'Diskon (%)', 'Jenis Promo', 'Kategori', 'Mulai Berlaku'];
+  const help = [['Kolom', 'Wajib?', 'Keterangan'],
+    ['SKU / Artikel', 'Wajib', 'Boleh: SKU 12 digit (satu ukuran), artikel-warna seperti 910001201.KHK (semua ukuran warna itu), atau artikel 9 digit seperti 910001201 (semua warna & ukuran). Nama, kategori produk & harga diambil otomatis dari Master Artikel.'],
+    ['Diskon (%)', 'Opsional', 'Wajib untuk promo Satuan. Boleh 30 atau 0,3. Untuk Bertingkat boleh dikosongkan, persentasenya dibaca dari kolom Jenis Promo.'],
+    ['Jenis Promo', 'Wajib', 'Pilih dari dropdown: Satuan · Bertingkat Beli 1 30% Beli 2 50% · Campuran. Bila persentase bertingkat berbeda, ketik sendiri misal "Bertingkat Beli 1 20% Beli 2 40%".'],
+    ['Kategori', 'Wajib', 'Pilih dari dropdown: SMDS · Next DCNP · DCNP.'],
+    ['Mulai Berlaku', 'Opsional', 'Tanggal mulai promo. Bila kosong = tanggal upload.'], [],
+    ['Cara upload'], ['1. Awal bulan: upload list lengkap, pilih "Ganti seluruh list (list bulan baru)".'],
+    ['2. Tengah bulan: cukup upload artikel yang baru / berubah, pilih "Tambahan / update diskon".'],
+    ['3. Nama file sebaiknya memuat bulan, misal 2026.12_LIST_PROMO.xlsx, supaya bulan terisi otomatis.'],
+    ['4. Master Artikel harus sudah diupload supaya kode artikel bisa diuraikan ke SKU.']];
   const nm = withData ? `List_Promo_Aktif_${(App.mst.promo && App.mst.promo.month) || todayISO().slice(0, 7)}.xlsx` : `Template_List_Promo_${todayISO().slice(0, 7)}.xlsx`;
+  if (await needExcelJS()) {
+    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('List Promo', { views: [{ state: 'frozen', ySplit: 1 }] });
+    ws.columns = [{ width: 20 }, { width: 12 }, { width: 36 }, { width: 14 }, { width: 15 }];
+    ws.addRow(head); rows.forEach(r => ws.addRow([String(r[0]), r[1] == null || r[1] === '' ? null : +r[1], r[2], r[3], r[4] ? (([y, m, d]) => new Date(Date.UTC(y, m - 1, d)))(String(r[4]).slice(0, 10).split('-').map(Number)) : null]));
+    const hr = ws.getRow(1); hr.height = 22; hr.eachCell(c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F3192' } }; c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.alignment = { vertical: 'middle', horizontal: 'center' }; });
+    ws.getColumn(1).numFmt = '@'; ws.getColumn(5).numFmt = 'dd/mm/yyyy';
+    const last = Math.max(rows.length + 1, 2000);
+    for (let r = 2; r <= last; r++) {
+      ws.getCell('A' + r).numFmt = '@';
+      ws.getCell('B' + r).dataValidation = { type: 'decimal', allowBlank: true, operator: 'between', formulae: [0, 100], showErrorMessage: true, errorTitle: 'Diskon', error: 'Isi 0–100 (persen) atau kosongkan untuk promo bertingkat.' };
+      ws.getCell('C' + r).dataValidation = { type: 'list', allowBlank: true, formulae: ['"' + JOPT.join(',') + '"'], showErrorMessage: true, errorStyle: 'warning', errorTitle: 'Jenis promo', error: 'Pilih dari daftar. Persentase bertingkat lain boleh diketik, misal "Bertingkat Beli 1 20% Beli 2 40%".' };
+      ws.getCell('D' + r).dataValidation = { type: 'list', allowBlank: true, formulae: ['"' + COPT.join(',') + '"'], showErrorMessage: true, errorTitle: 'Kategori', error: 'Pilih SMDS, Next DCNP, atau DCNP.' };
+      ws.getCell('E' + r).dataValidation = { type: 'date', allowBlank: true, operator: 'greaterThan', formulae: [new Date(2020, 0, 1)], showErrorMessage: true, errorTitle: 'Tanggal', error: 'Isi tanggal mulai berlaku.' };
+    }
+    const wi = wb.addWorksheet('Petunjuk'); wi.columns = [{ width: 18 }, { width: 10 }, { width: 110 }];
+    wi.addRow(['Petunjuk Template List Artikel Promo']).font = { bold: true, size: 14, color: { argb: 'FF0F3192' } }; wi.addRow([]);
+    help.forEach((r, i) => { const row = wi.addRow(r); if (i === 0) row.eachCell(c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F3192' } }; c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; }); else row.getCell(3).alignment = { wrapText: true, vertical: 'top' }; });
+    const buf = await wb.xlsx.writeBuffer();
+    (await getDownloads()).save({ filename: nm, data: new Blob([buf]) }); return;
+  }
+  /* cadangan bila ExcelJS gagal dimuat: tanpa dropdown */
+  if (!(await needXLSX())) return;
+  const ws = XLSX.utils.aoa_to_sheet([head, ...rows]); ws['!cols'] = [20, 12, 36, 14, 15].map(w => ({ wch: w }));
+  for (let r = 1; r <= rows.length; r++) { const c = XLSX.utils.encode_cell({ r, c: 0 }); if (ws[c]) { ws[c].t = 's'; ws[c].v = String(ws[c].v); } }
+  const info = XLSX.utils.aoa_to_sheet([['Petunjuk Template List Artikel Promo'], [], ...help]); info['!cols'] = [{ wch: 18 }, { wch: 10 }, { wch: 110 }];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'List Promo'); XLSX.utils.book_append_sheet(wb, info, 'Petunjuk');
   (await getDownloads()).save({ filename: nm, data: new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })]) });
 }
 async function downloadTemplate(m) {
