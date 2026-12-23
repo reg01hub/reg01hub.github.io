@@ -6826,6 +6826,17 @@ function prodStockBase(codes) {
   const rows = [...m.values()].map(x => { const ks = ['S', 'X', 'D', 'P'].filter(k => x.cq[k] > 0); x.cat = ks.length ? ks[0] : 'N'; x.part = ks.length && x.cq.N > 0; x.nSku = x.sk.size; x.nSt = x.st.size; return x; });
   return (App.cache[key] = rows);
 }
+/* Stock Inventory: ringkasan stok per toko (otomatis dikelompokkan per branch untuk Head of Regional / Branch) */
+function prodBranchSec(codes) {
+  const L = (codes || []).filter(c => App.stock[c]); if (L.length < 2 || new Set(L.map(sBr).filter(Boolean)).size < 2) return '';
+  const R = L.map(c => { const S = App.stock[c], it = S.items || {}; let q = 0, v = 0, sa = 0, wh = 0, n = 0;
+    for (const sku in it) { const e = it[sku], x = e[0] || 0; if (x <= 0) continue; q += x; sa += e[1] || 0; wh += e[2] || 0; n++; v += x * (priceOfSku(sku) || salePx(sku) || 0); }
+    return { c, q, v, sa, wh, n, d: S.date || '' }; }).sort((a, b) => b.v - a.v);
+  return `<section class="card"><div class="card-h"><h3>🏬 Stok per toko</h3><p class="small muted">${L.length} toko · nilai = qty × harga normal</p></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Toko</th><th class="r">Stok (pcs)</th><th class="r">Nilai stok</th><th class="r">Selling area (pcs)</th><th class="r">Gudang (pcs)</th><th class="r">SKU</th><th class="r">Per tanggal</th></tr></thead>
+    <tbody>${R.map(r => `<tr><td><b>${esc(sName(r.c))}</b><span class="sub">${esc(r.c)}</span></td><td class="r">${fmtN(r.q)}</td><td class="r">${fmtRpS(r.v)}</td><td class="r">${fmtN(r.sa)}</td><td class="r">${fmtN(r.wh)}</td><td class="r">${fmtN(r.n)}</td><td class="r">${esc(r.d ? fmtDateS(r.d) : '–')}</td></tr>`).join('')}</tbody>
+    <tfoot><tr style="font-weight:800;background:var(--navy-tint)"><td>TOTAL</td><td class="r">${fmtN(R.reduce((a, r) => a + r.q, 0))}</td><td class="r">${fmtRpS(R.reduce((a, r) => a + r.v, 0))}</td><td class="r">${fmtN(R.reduce((a, r) => a + r.sa, 0))}</td><td class="r">${fmtN(R.reduce((a, r) => a + r.wh, 0))}</td><td class="r">${fmtN(R.reduce((a, r) => a + r.n, 0))}</td><td></td></tr></tfoot></table></div></section>`;
+}
 function pageProduct(view) {
   const U = App.ui;
   const codes = U.prodStore ? [U.prodStore] : activeStores().filter(c => App.stock[c]);
@@ -6872,6 +6883,7 @@ function pageProduct(view) {
       ${tile('S', 'SMDS', CT.S)}${tile('D', 'DCNP', CT.D)}${CT.P.a ? tile('P', 'Promo lain', CT.P) : ''}${tile('N', 'Normal (non promo)', CT.N)}
     </div>
     <p class="small muted" style="margin:6px 0 0">Value = qty stok × harga normal (Master Artikel; bila belum ada, harga jual normal dari DSR). SMDS/DCNP dari List Artikel Promo aktif${App.mst.promo ? '' : ' (belum diupload)'} · klik kotak kategori untuk filter.${noP ? ` <span style="color:var(--orange-deep)">${fmtN(noP)} pcs belum ada harganya di Master Artikel (value dihitung 0).</span>` : ''}${App.mst.status !== 'ok' ? ' <span style="color:var(--orange-deep)">Master Artikel belum termuat, Lv2–Lv4 & value bisa belum lengkap.</span>' : ''}</p></section>
+    ${prodBranchSec(codes)}
     <section class="card"><div class="card-h"><h3>Stok per ${LVN[lv]}</h3><div class="row-act" style="margin:0"><div class="seg" role="group" aria-label="Level MC">${['l2', 'l3', 'l4'].map(k => `<button data-plv="${k}" class="${lv === k ? 'on' : ''}">${LVN[k].replace('MC ', '')}</button>`).join('')}</div><button class="btn sm" id="prXls">⬇ Excel</button></div></div>
       <p class="small muted" style="margin:0 0 8px">Klik baris untuk menyaring ke ${LVN[lv]} tersebut.</p><div id="pG"></div></section>
     <section class="card"><div class="card-h"><h3>Stok per artikel</h3><p class="small muted">${fmtN(rows.length)} artikel · klik untuk detail ukuran, warna & lokasi bin</p></div><div id="pT"></div></section></div>`;
@@ -10602,7 +10614,14 @@ document.addEventListener('click', async e => {
     const b = tr.dataset.bvxb, o = App.ui.bvOpen || (App.ui.bvOpen = {}), k = bvKey(b), open = !o[k]; o[k] = open; tr.classList.toggle('open', open);
     const car = tr.querySelector('.bv-car'); if (car) car.textContent = open ? '▾' : '▸'; const sm = tr.querySelector('small'); if (sm) sm.textContent = sm.textContent.replace(/ · klik untuk lihat \w+$/, '') + (open ? '' : ' · klik untuk lihat ' + (/toko/.test(sm.textContent) ? 'toko' : 'baris'));
     tr.closest('table').querySelectorAll(`tr[data-bvxg="${CSS.escape(b)}"]`).forEach(r => { r.style.display = open ? '' : 'none'; }); }, true);
+  function pillCols(t) {
+    t.dataset.bp = '1'; if (!t.tHead || !t.tBodies[0]) return; const G = headGrid(t), last = G[G.length - 1] || [];
+    const J = last.map((h, j) => /^(dari|ke|asal|tujuan)\s*(toko)?\b|^toko (asal|tujuan)/i.test(h) ? j : -1).filter(j => j >= 0); if (!J.length) return;
+    for (const tr of t.tBodies[0].rows) for (const j of J) { let c = 0, td = null; for (const x of tr.cells) { const sp = x.colSpan || 1; if (j >= c && j < c + sp) { td = sp === 1 ? x : null; break; } c += sp; }
+      if (!td || td.querySelector('.brc-pill')) continue; const code = rowCode({ dataset: {}, getAttribute: () => null }, td), br = brOfCode(code); if (br) td.insertAdjacentHTML('beforeend', ` <span class="brc-pill" style="font-size:11px">${esc(br)}</span>`); }
+  }
   const run = () => { q = false; if (typeof App === 'undefined' || !App || !App.stores) return;
+    for (const t of document.querySelectorAll('#view table:not([data-bp])')) { try { pillCols(t); } catch (e) { t.dataset.bp = 'err'; } }
     { const g = document.querySelector('#periodBox [data-msel="st:_g"]'); if (g) { const own = document.querySelector('#view [data-msel^="st:"]'); g.style.display = own ? 'none' : ''; } } for (const t of document.querySelectorAll('table:not([data-brc])')) { try { doTable(t); } catch (e) { t.dataset.brc = 'x'; } }
     for (const t of document.querySelectorAll('table[data-brc]:not([data-brc="x"]):not([data-bvx])')) { try { bvxTable(t); } catch (e) { t.dataset.bvx = 'err'; } } };
   const kick = () => { if (!q) { q = true; requestAnimationFrame(run); } };
