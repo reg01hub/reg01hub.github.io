@@ -3450,7 +3450,9 @@ function reportData(D, val) {
   const mk = () => ({ v: 0, q: 0, trx: new Set() });
   const cum = new Map(), dd = new Map();
   for (const l of App.lines) {
-    if (l.d < from || l.d > D || !lineOk(l) || !salesOk(l)) continue;
+    /* nilai sales = SEMUA item di Item DSR (termasuk paper bag, shopping bag & voucher), sama seperti Sales Report CARE;
+       paper bag tetap tidak dihitung di qty/UPT */
+    if (l.d < from || l.d > D || !lineOk(l)) continue;
     const v = val === 'g' ? l.g : l.n, k = l.d + '|' + l.o;
     let a = cum.get(l.s); if (!a) cum.set(l.s, a = mk()); a.v += v; if (!isPB(l.sku)) a.q += l.q; if (l.q > 0) a.trx.add(k);
     if (l.d === D) { let b = dd.get(l.s); if (!b) dd.set(l.s, b = mk()); b.v += v; if (!isPB(l.sku)) b.q += l.q; if (l.q > 0) b.trx.add(k); }
@@ -8844,7 +8846,7 @@ function pagePerf(view) {
   const st = X.stock, ADV = perfAdvice(X), PR = { 1: ['Prioritas', '#B91C1C'], 2: ['Penting', '#C2410C'], 3: ['Pertahankan', '#15803D'] };
   view.innerHTML = `<div class="stack perf">
   <div class="perf-kpi k${10 + (X.hs && X.hs.bs ? 1 : 0) + (X.hs && X.hs.ssr && X.hs.ssr.sl ? 1 : 0)}">
-    ${tile('Sales MTD', fmtRpS(cur.v), 'target bulan ' + fmtRpS(T.T), '#0B1B4A')}
+    ${tile('Sales MTD', fmtRpS(T.cs != null ? T.cs : cur.v), 'target bulan ' + fmtRpS(T.T), '#0B1B4A')}
     ${tile('Ach s/d tanggal', T.cAch == null ? '–' : fmtPct(T.cAch, 1), 'target s/d tgl ' + fmtRpS(T.cT), col(T.cAch))}
     ${tile('Ach 1 bulan', T.mAch == null ? '–' : fmtPct(T.mAch, 1), `butuh ${fmtRpS(need)}/hari · ${X.remDays} hari lagi`)}
     ${tile('Growth vs ' + CS, sg(g(cur.v, lm.v)), 'tgl sama ' + CL + ' · ' + fmtRpS(lm.v))}
