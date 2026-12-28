@@ -2175,7 +2175,7 @@ async function loadAll(opt) {
   App.index = M.index || {}; App.index.sales = App.index.sales || {}; App.index.stock = App.index.stock || {}; App.daily = null;
   App.stores = M.stores || {}; for (const c in App.stores) { const x = App.stores[c]; if (x && x.name) x.name = noBrand(x.name); if (x && x.alias) x.alias = noBrand(x.alias); } App.phMeta = M.phIdx || null; App.commits = M.commits || {};
   App.tgtDetail = M.targets || {}; App.tgtBasis = M.tgtBasis || 'total'; App.targets = targetsFromDetail();
-  App.pendingUsers = M.pendingUsers || 0;
+  App.pendingUsers = M.pendingUsers || 0; App.cacheVer = M.cacheVer || {};
   App.omni = M.omni || {}; App.eac = M.eac || {}; App.hoInfo = M.hoInfo || null; App.juknis = M.juknis || {}; App.bc = M.bc || []; App.aiReady = !!M.aiReady;
   App.log = M.log || []; App.logAt = 0; App.books = M.books || []; App.dataBooks = M.dataBooks || []; App.cells = M.cells || 0;
   { const prev = JSON.stringify(App.mstInfo || null); App.mstInfo = M.mst || {}; App.links = M.links || null; if (App.mst && prev !== 'null' && prev !== JSON.stringify(App.mstInfo)) { if (App.mst.status === 'loading') App.mstStale = true; else if (App.mst.status === 'ok' || App.mst.status === 'err') setTimeout(() => loadMaster(true), 0); } } App.raTgt = M.raTarget || {};
@@ -2231,7 +2231,7 @@ async function loadLost() {
 async function loadMonth(m) {
   if (App.loaded.has(m) || !App.index.sales[m]) return;
   const el = $('.loading'); if (el) el.lastChild.textContent = 'Memuat penjualan ' + fmtMonth(m) + '…';
-  const C = await apiCached('dsr:' + m, verOf(App.index.sales[m]), 'dsr', { m });
+  const C = await apiCached('dsr:' + m, verOf([App.index.sales[m], (App.cacheVer || {})[m] || 0]), 'dsr', { m });
   mergeSku(C.sku || {});
   App.dsrSku = App.dsrSku || {}; Object.assign(App.dsrSku, C.sku || {});
   for (const c in C.stores || {}) for (const r of C.stores[c]) App.lines.push({ s: c, d: m + '-' + pad(r[0]), t: r[1], o: r[2], st: C.st[r[3]] || '', ty: C.ty[r[4]] || '', sku: r[5], q: r[6], g: r[7], n: r[8], sp: C.sp[r[9]] || '', pm: r[10] || 0, pn: (C.pn || [])[r[11]] || '', pv: r[12] || 0, cv: r[13] || 0, disc: r[14] || 0, cn: (C.cn || [])[r[15]] || '' });
@@ -8395,7 +8395,7 @@ function phClass(plcM, st, dead, P) {
 }
 /* rekap penjualan 1 bulan per toko × artikel-warna: "cw,qty,hariPertamaTerjual,hariTerakhirTerjual;…" */
 async function phMonthAgg(m) {
-  const C = await apiCached('dsr:' + m, verOf(App.index.sales[m]), 'dsr', { m }); mergeSku(C.sku || {});
+  const C = await apiCached('dsr:' + m, verOf([App.index.sales[m], (App.cacheVer || {})[m] || 0]), 'dsr', { m }); mergeSku(C.sku || {});
   const out = {};
   for (const c in C.stores || {}) {
     const A = new Map();
