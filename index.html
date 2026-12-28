@@ -427,53 +427,59 @@ body.locked > *:not(#authWall):not(#intro):not(.toast):not(#toast){display:none!
 /* ===== Intro animasi setiap website dibuka / di-refresh (klik untuk lewati) ===== */
 #intro{position:fixed;inset:0;z-index:1000;overflow:hidden;cursor:pointer;zoom:calc(1 / var(--z,1))}
 #intro .in-bg{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 45%,#1E47D8 0%,#1238C4 45%,#0C2794 100%);transition:opacity .55s ease}
-#intro .in-blob{position:absolute;width:60vmax;height:60vmax;border-radius:50%;filter:blur(70px);opacity:.45;animation:inBlob 6s ease-in-out infinite alternate}
-#intro .in-blob.b1{background:#2E6BFF;left:-20vmax;top:-25vmax}
-#intro .in-blob.b2{background:#5B3CFF;right:-25vmax;bottom:-30vmax;animation-delay:-3s;opacity:.35}
-#intro .in-blob.b3{background:#F63D00;width:26vmax;height:26vmax;right:8vmax;top:6vmax;opacity:.12;animation-duration:8s}
-@keyframes inBlob{from{transform:translate(0,0) scale(1)}to{transform:translate(6vmax,4vmax) scale(1.15)}}
+/* semua gerakan intro hanya memakai transform & opacity (dikerjakan GPU), jadi tetap halus walau browser sedang memuat data */
+#intro .in-blob{position:absolute;width:60vmax;height:60vmax;border-radius:50%;opacity:.55;will-change:transform;animation:inBlob 6s ease-in-out infinite alternate}
+#intro .in-blob.b1{background:radial-gradient(circle,#2E6BFF 0%,rgba(46,107,255,.45) 35%,rgba(46,107,255,0) 70%);left:-20vmax;top:-25vmax}
+#intro .in-blob.b2{background:radial-gradient(circle,#5B3CFF 0%,rgba(91,60,255,.4) 35%,rgba(91,60,255,0) 70%);right:-25vmax;bottom:-30vmax;animation-delay:-3s;opacity:.45}
+#intro .in-blob.b3{background:radial-gradient(circle,#F63D00 0%,rgba(246,61,0,.35) 35%,rgba(246,61,0,0) 70%);width:26vmax;height:26vmax;right:8vmax;top:6vmax;opacity:.16;animation-duration:8s}
+@keyframes inBlob{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(6vmax,4vmax,0) scale(1.15)}}
 #intro .in-logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;z-index:3}
-#intro .in-markw{width:92px;height:92px;flex:none;position:relative;will-change:transform}
-#intro .in-mark{width:100%;height:100%;overflow:visible;display:block}
-#intro .in-spin{transform-box:view-box;transform-origin:32px 32px;animation:inSpin 1s cubic-bezier(.65,0,.25,1) 1.25s both}
-#intro .pA{transform-box:view-box;transform-origin:32px 32px;transform:translate(-170px,-120px) rotate(-160deg);opacity:0;animation:inPA 1s cubic-bezier(.2,.9,.25,1.05) .45s forwards}
-#intro .pB{transform-box:view-box;transform-origin:32px 32px;transform:translate(170px,120px) rotate(160deg);opacity:0;animation:inPA 1s cubic-bezier(.2,.9,.25,1.05) .6s forwards}
+#intro .in-mk{flex:none;transform:translate3d(var(--sh,0px),0,0);animation:inShift .7s cubic-bezier(.6,0,.2,1) 3.05s forwards;will-change:transform}
+#intro .in-markw{--u:calc(92px / 64);width:92px;height:92px;flex:none;position:relative;will-change:transform}
+#intro .in-markw svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block}
+#intro .in-spin,#intro .pA,#intro .pB{position:absolute;inset:0;will-change:transform}
+#intro .in-spin{animation:inSpin 1s cubic-bezier(.65,0,.25,1) 1.25s both}
+#intro .pA{transform:translate3d(calc(-170 * var(--u)),calc(-120 * var(--u)),0) rotate(-160deg);opacity:0;animation:inPA 1s cubic-bezier(.2,.9,.25,1.05) .45s forwards}
+#intro .pB{transform:translate3d(calc(170 * var(--u)),calc(120 * var(--u)),0) rotate(160deg);opacity:0;animation:inPA 1s cubic-bezier(.2,.9,.25,1.05) .6s forwards}
 #intro .in-0,#intro .in-1{stroke-dasharray:110;stroke-dashoffset:110}
 #intro .in-0{animation:inDraw .55s cubic-bezier(.6,0,.3,1) 2.15s forwards}
 #intro .in-1{animation:inDraw .45s cubic-bezier(.6,0,.3,1) 2.4s forwards}
-#intro .in-dot{transform-box:fill-box;transform-origin:center;transform:translateY(-60px) scale(0);animation:inDot .6s cubic-bezier(.3,1.7,.5,1) 2.7s forwards}
-#intro .in-ring{transform-box:fill-box;transform-origin:center;opacity:0;animation:inRing .9s ease-out 3.05s forwards}
-#intro .in-glow{position:absolute;inset:-30%;border-radius:40%;background:radial-gradient(circle,rgba(255,255,255,.35),transparent 65%);opacity:0;animation:inGlow 1.1s ease-out 1.4s forwards;z-index:-1}
-#intro .in-word{position:relative;overflow:hidden;white-space:nowrap;color:#fff;font:800 50px/1.1 'REG Brand','TT Commons Pro',var(--font-body);letter-spacing:-.02em;padding-left:22px;max-width:0;animation:inWord .7s cubic-bezier(.6,0,.2,1) 3.05s forwards}
-#intro .in-word b{display:inline-block;font-weight:800;opacity:0;transform:translateY(70%) rotate(8deg);animation:inLet .55s cubic-bezier(.2,.9,.3,1.2) forwards;animation-delay:calc(3.15s + var(--i) * 60ms)}
+#intro .in-dot,#intro .in-ring{position:absolute;left:calc(47.4 * var(--u));top:calc(45.4 * var(--u));width:calc(7.2 * var(--u));height:calc(7.2 * var(--u));border-radius:50%;will-change:transform,opacity}
+#intro .in-dot{background:#F63D00;transform:translate3d(0,calc(-60 * var(--u)),0) scale(0);animation:inDot .6s cubic-bezier(.3,1.7,.5,1) 2.7s forwards}
+#intro .in-ring{border:calc(1.2 * var(--u)) solid #F63D00;opacity:0;animation:inRing .9s ease-out 3.05s forwards}
+#intro .in-glow{position:absolute;inset:-30%;border-radius:40%;background:radial-gradient(circle,rgba(255,255,255,.35),transparent 65%);opacity:0;animation:inGlow 1.1s ease-out 1.4s forwards;z-index:-1;will-change:transform,opacity}
+#intro .in-word{position:relative;overflow:hidden;white-space:nowrap;color:#fff;font:800 50px/1.1 'REG Brand','TT Commons Pro',var(--font-body);letter-spacing:-.02em;padding-left:22px;transition:opacity .4s ease,transform .45s cubic-bezier(.6,0,.3,1)}
+#intro .in-word b{display:inline-block;font-weight:800;opacity:0;transform:translate3d(0,70%,0) rotate(8deg);animation:inLet .55s cubic-bezier(.2,.9,.3,1.2) forwards;animation-delay:calc(3.45s + var(--i) * 55ms);will-change:transform,opacity}
 #intro .in-word b.h{font-weight:500;opacity:0;color:rgba(255,255,255,.72)}
-#intro .in-word::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);animation:inShine .9s ease-in-out 4s forwards}
-#intro .in-sub{position:absolute;left:0;right:0;top:calc(100% + 16px);text-align:center;color:rgba(255,255,255,.75);font:600 13px/1 var(--font-body);letter-spacing:.32em;text-transform:uppercase;opacity:0;animation:inSub .8s ease 3.8s forwards}
+#intro .in-word::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:translate3d(0,0,0);animation:inShine .9s ease-in-out 4s forwards}
+#intro .in-sub{position:absolute;left:0;right:0;top:calc(100% + 16px);text-align:center;color:rgba(255,255,255,.75);font:600 13px/1 var(--font-body);letter-spacing:.32em;text-transform:uppercase;opacity:0;transform:translate3d(0,8px,0);animation:inSub .8s ease 3.8s forwards;transition:opacity .4s ease}
 #intro .in-bar{position:absolute;left:50%;bottom:12vh;width:140px;height:3px;margin-left:-70px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden;z-index:3}
-#intro .in-bar i{position:absolute;inset:0;background:linear-gradient(90deg,#22D3EE,#fff,#FF7A45);transform:scaleX(0);transform-origin:left;animation:inBar 4.6s linear .2s forwards}
-#intro .in-wv{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;overflow:visible;transition:opacity .55s ease}
-#intro .in-wv g{transform-box:view-box;transform:translate(100%,100%)}
-#intro .in-wv .w1{animation:inSweep 1s cubic-bezier(.7,0,.25,1) 4.55s forwards}
-#intro .in-wv .w2{animation:inSweep 1s cubic-bezier(.7,0,.25,1) 4.68s forwards}
-#intro .in-wv .w3{animation:inSweep 1s cubic-bezier(.7,0,.25,1) 4.8s forwards}
+#intro .in-bar i{position:absolute;inset:0;background:linear-gradient(90deg,#22D3EE,#fff,#FF7A45);transform:scaleX(0);transform-origin:left;animation:inBar 4.6s linear .2s forwards;will-change:transform}
+#intro .in-wv{position:absolute;inset:0;z-index:2;pointer-events:none;transition:opacity .55s ease}
+#intro .in-w{position:absolute;inset:0;transform:translate3d(100%,100%,0);will-change:transform}
+#intro .in-w svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#intro .in-w.w1{animation:inSweep 1s cubic-bezier(.7,0,.25,1) 4.55s forwards}
+#intro .in-w.w2{animation:inSweep 1s cubic-bezier(.7,0,.25,1) 4.68s forwards}
+#intro .in-w.w3{animation:inSweep 1s cubic-bezier(.7,0,.25,1) 4.8s forwards}
 #intro .in-skip{position:absolute;bottom:22px;left:0;right:0;text-align:center;z-index:3;color:rgba(255,255,255,.5);font:600 12px var(--font-body);letter-spacing:.06em;transition:opacity .3s}
 #intro.out .in-bg,#intro.out .in-wv,#intro.out .in-skip,#intro.out .in-bar{opacity:0}
-#intro .in-word,#intro .in-sub{clip-path:inset(-20% -5% -20% -5%);transition:clip-path .45s cubic-bezier(.6,0,.3,1)}
-#intro.out .in-word,#intro.out .in-sub{clip-path:inset(-20% 105% -20% -5%)}
+#intro.out .in-word{opacity:0;transform:translate3d(-24px,0,0)}
+#intro.out .in-sub{animation:inSubOut .35s ease forwards}
+@keyframes inSubOut{from{opacity:1;transform:translate3d(0,0,0)}to{opacity:0;transform:translate3d(-24px,0,0)}}
 #intro.gone{transition:opacity .35s;opacity:0}
-@keyframes inPA{60%{opacity:1}to{transform:none;opacity:1}}
+@keyframes inPA{60%{opacity:1}to{transform:translate3d(0,0,0) rotate(0);opacity:1}}
 @keyframes inSpin{from{transform:rotate(0) scale(1)}55%{transform:rotate(200deg) scale(.86)}to{transform:rotate(360deg) scale(1)}}
 @keyframes inGlow{30%{opacity:1}to{opacity:0;transform:scale(1.4)}}
 @keyframes inDraw{to{stroke-dashoffset:0}}
-@keyframes inDot{to{transform:none}}
+@keyframes inDot{to{transform:translate3d(0,0,0) scale(1)}}
 @keyframes inRing{0%{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(5)}}
-@keyframes inWord{to{max-width:520px}}
-@keyframes inLet{to{opacity:1;transform:none}}
-@keyframes inShine{to{left:130%}}
-@keyframes inSub{from{opacity:0;letter-spacing:.6em}to{opacity:1;letter-spacing:.32em}}
+@keyframes inShift{to{transform:translate3d(0,0,0)}}
+@keyframes inLet{to{opacity:1;transform:translate3d(0,0,0) rotate(0)}}
+@keyframes inShine{to{transform:translate3d(475%,0,0)}}
+@keyframes inSub{to{opacity:1;transform:translate3d(0,0,0)}}
 @keyframes inBar{to{transform:scaleX(1)}}
-@keyframes inSweep{to{transform:translate(-25%,-25%)}}
-@media (max-width:600px){#intro .in-markw{width:66px;height:66px}#intro .in-word{font-size:34px;padding-left:14px}#intro .in-sub{font-size:10px;letter-spacing:.22em}}
+@keyframes inSweep{to{transform:translate3d(-25%,-25%,0)}}
+@media (max-width:600px){#intro .in-markw{--u:calc(66px / 64);width:66px;height:66px}#intro .in-word{font-size:34px;padding-left:14px}#intro .in-sub{font-size:10px;letter-spacing:.22em}}
 @media (prefers-reduced-motion:reduce){#intro{display:none}}
 body.intro-on #authWall .auth-card{animation-play-state:paused}
 #intro .pA rect,#intro .pB rect{transition:fill .8s ease .1s}#intro .in-0,#intro .in-1{transition:stroke .8s ease .1s}
@@ -1264,20 +1270,12 @@ body.shot .pc-tabs{display:none!important}
 <body>
 <div id="intro" aria-hidden="true">
 <div class="in-bg"><i class="in-blob b1"></i><i class="in-blob b2"></i><i class="in-blob b3"></i></div>
-<svg class="in-wv" viewBox="0 0 1000 1000" preserveAspectRatio="none">
- <defs><linearGradient id="inG" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22D3EE"/><stop offset=".5" stop-color="#7C8CFF"/><stop offset="1" stop-color="#FF7A45"/></linearGradient></defs>
- <g class="w1"><path d="M-1500 2500 L-1500 900 C-1000 700 -800 900 -400 500 C0 100 200 300 600 -100 C1000 -500 1200 -300 1600 -700 C2000 -1100 2200 -900 2600 -1300 L2600 2500 Z" fill="#0B1B4A"/></g>
- <g class="w2"><path d="M-1500 2500 L-1500 1000 C-1000 800 -800 1000 -400 600 C0 200 200 400 600 0 C1000 -400 1200 -200 1600 -600 C2000 -1000 2200 -800 2600 -1200 L2600 2500 Z" fill="#2B59D9"/></g>
- <g class="w3"><path d="M-1500 2500 L-1500 1100 C-1000 900 -800 1100 -400 700 C0 300 200 500 600 100 C1000 -300 1200 -100 1600 -500 C2000 -900 2200 -700 2600 -1100 L2600 2500 Z" fill="url(#inG)"/></g>
-</svg>
+<div class="in-wv"><div class="in-w w1"><svg viewBox="0 0 1000 1000" preserveAspectRatio="none"><path d="M-1500 2500 L-1500 900 C-1000 700 -800 900 -400 500 C0 100 200 300 600 -100 C1000 -500 1200 -300 1600 -700 C2000 -1100 2200 -900 2600 -1300 L2600 2500 Z" fill="#0B1B4A"/></svg></div><div class="in-w w2"><svg viewBox="0 0 1000 1000" preserveAspectRatio="none"><path d="M-1500 2500 L-1500 1000 C-1000 800 -800 1000 -400 600 C0 200 200 400 600 0 C1000 -400 1200 -200 1600 -600 C2000 -1000 2200 -800 2600 -1200 L2600 2500 Z" fill="#2B59D9"/></svg></div><div class="in-w w3"><svg viewBox="0 0 1000 1000" preserveAspectRatio="none"><defs><linearGradient id="inG" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22D3EE"/><stop offset=".5" stop-color="#7C8CFF"/><stop offset="1" stop-color="#FF7A45"/></linearGradient></defs><path d="M-1500 2500 L-1500 1100 C-1000 900 -800 1100 -400 700 C0 300 200 500 600 100 C1000 -300 1200 -100 1600 -500 C2000 -900 2200 -700 2600 -1100 L2600 2500 Z" fill="url(#inG)"/></svg></div></div>
 <div class="in-logo">
- <div class="in-markw"><div class="in-glow"></div>
- <svg class="in-mark" viewBox="0 0 64 64"><defs><clipPath id="inCA"><polygon points="-2,-2 66,-2 -2,66"/></clipPath><clipPath id="inCB"><polygon points="66,-2 66,66 -2,66"/></clipPath></defs>
-  <g class="in-spin"><g class="pA"><rect width="64" height="64" rx="16" fill="#fff" clip-path="url(#inCA)"/></g><g class="pB"><rect width="64" height="64" rx="16" fill="#E8EEFF" clip-path="url(#inCB)"/></g></g>
-  <rect class="in-0" x="13.5" y="18" width="20" height="30" rx="10" fill="none" stroke="#0F3192" stroke-width="5.5"/>
-  <path class="in-1" d="M41 24 L47.5 18 L47.5 48" fill="none" stroke="#0F3192" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle class="in-ring" cx="51" cy="49" r="3.6" fill="none" stroke="#F63D00" stroke-width="1.2"/>
-  <circle class="in-dot" cx="51" cy="49" r="3.6" fill="#F63D00"/></svg></div>
+ <div class="in-mk"><div class="in-markw"><div class="in-glow"></div>
+  <div class="in-spin"><div class="pA"><svg viewBox="0 0 64 64"><defs><clipPath id="inCA"><polygon points="-2,-2 66,-2 -2,66"/></clipPath></defs><rect width="64" height="64" rx="16" fill="#fff" clip-path="url(#inCA)"/></svg></div><div class="pB"><svg viewBox="0 0 64 64"><defs><clipPath id="inCB"><polygon points="66,-2 66,66 -2,66"/></clipPath></defs><rect width="64" height="64" rx="16" fill="#E8EEFF" clip-path="url(#inCB)"/></svg></div></div>
+  <svg class="in-mark" viewBox="0 0 64 64"><rect class="in-0" x="13.5" y="18" width="20" height="30" rx="10" fill="none" stroke="#0F3192" stroke-width="5.5"/><path class="in-1" d="M41 24 L47.5 18 L47.5 48" fill="none" stroke="#0F3192" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <i class="in-ring"></i><i class="in-dot"></i></div></div>
  <div class="in-word"><b style="--i:0">R</b><b style="--i:1">E</b><b style="--i:2">G</b><b style="--i:3">&nbsp;</b><b style="--i:4">0</b><b style="--i:5">1</b><b style="--i:6">&nbsp;</b><b style="--i:7" class="h">H</b><b style="--i:8" class="h">u</b><b style="--i:9" class="h">b</b></div>
  <div class="in-sub">Regional 01 · DKI 01–04</div>
 </div>
@@ -1287,6 +1285,7 @@ body.shot .pc-tabs{display:none!important}
 <script>(function(){var el=document.getElementById('intro');if(!el)return;
 if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){el.remove();return;}
 document.body.classList.add('intro-on');var ended=false,T=[];
+try{var wd=el.querySelector('.in-word');if(wd)el.querySelector('.in-mk').style.setProperty('--sh',(wd.offsetWidth/2)+'px');}catch(e){}
 function finish(){if(ended)return;ended=true;T.forEach(clearTimeout);document.body.classList.remove('intro-on');if(el.parentNode)el.parentNode.removeChild(el);}
 function fly(){var mw=el.querySelector('.in-markw');var t=document.querySelector('#authWall .reg-mark')||document.querySelector('.sb-brand .reg-mark');
  if(t&&t.closest('#authWall'))el.classList.add('to-navy');
@@ -2142,6 +2141,18 @@ async function apiPost1(body, pw) {
   const j = await r.json().catch(() => ({ error: 'server', message: 'Jawaban server tidak terbaca.' }));
   if (j && j.error) throw Object.assign(new Error(j.message || j.error), { code: j.error });
   return j;
+}
+/* penghitung progres upload: naik satu per satu dengan kecepatan perkiraan (baris/detik dari kiriman sebelumnya) */
+const UPR = { rate: 25 };
+function upRate(n, sec) { if (n > 0 && sec > 0) { const r = n / sec; UPR.rate = UPR.rate ? UPR.rate * .4 + r * .6 : r; try { localStorage.setItem('hub_uprate', String(UPR.rate)); } catch (e) { } } }
+try { const v = +localStorage.getItem('hub_uprate'); if (v > 0) UPR.rate = v; } catch (e) { }
+function upCounter(show, from, cap) {
+  let shown = from, alive = true; const t0 = performance.now(); show(shown);
+  const tick = () => { if (!alive) return; const want = Math.min(cap, from + Math.floor((performance.now() - t0) / 1000 * UPR.rate * .9));
+    if (want > shown) { shown = Math.min(want, shown + Math.max(1, Math.ceil((want - shown) / 8))); show(shown); }
+    setTimeout(tick, Math.max(16, Math.min(250, 1000 / Math.max(1, UPR.rate)))); };
+  setTimeout(tick, 16);
+  return () => { alive = false; };
 }
 async function withRetry(fn) {
   for (let i = 0; ; i++) {
@@ -9539,9 +9550,16 @@ async function saveAll() {
     }
     for (const m of Object.keys(pend).sort()) {
       /* kirim per paket (toko-tanggal tidak pernah dipecah) */
-      const groups = Object.values(pend[m]); let pack = [], sent = 0; const total = groups.reduce((s, g) => s + g.rows.length, 0);
-      const flush = async last => { if (!pack.length) return; say(`Menyimpan penjualan ${fmtMonth(m)} ke spreadsheet… ${fmtN(sent)} / ${fmtN(total)} baris${last ? ' · menyusun ringkasan bulan' : ''}`); const rows = pack; await withRetry(() => apiPost({ a: 'dsr', m, rows, last: !!last })); sent += rows.length; pack = []; };
-      for (const g of groups) { if (pack.length && pack.length + g.rows.length > 2500) await flush(false); pack.push(...g.rows); }
+      /* diurutkan per branch: tiap kiriman hanya menyentuh 1–2 branch, jadi ringkasan yang diperbarui server lebih sedikit (lebih cepat) */
+      const groups = Object.values(pend[m]).sort((a, b) => String(sBr(a.rows[0][2]) || '').localeCompare(String(sBr(b.rows[0][2]) || '')) || String(a.rows[0][2]).localeCompare(String(b.rows[0][2])));
+      let pack = [], sent = 0; const total = groups.reduce((s, g) => s + g.rows.length, 0);
+      const flush = async last => { if (!pack.length) return; const rows = pack, t0 = performance.now();
+        /* angka progres bergerak satu per satu mengikuti perkiraan kecepatan server; dikoreksi ke angka sebenarnya setiap paket selesai */
+        const stop = upCounter(n => say(`Menyimpan penjualan ${fmtMonth(m)} ke spreadsheet… ${fmtN(n)} / ${fmtN(total)} baris${last && n >= sent + rows.length - 1 ? ' · menyusun ringkasan bulan' : ''}`), sent, sent + rows.length - 1);
+        try { await withRetry(() => apiPost({ a: 'dsr', m, rows, last: !!last })); } finally { stop(); }
+        upRate(rows.length, (performance.now() - t0) / 1000); sent += rows.length; pack = [];
+        say(`Menyimpan penjualan ${fmtMonth(m)} ke spreadsheet… ${fmtN(sent)} / ${fmtN(total)} baris`); };
+      for (const g of groups) { if (pack.length && pack.length + g.rows.length > 3000) await flush(false); pack.push(...g.rows); }
       await flush(true);
     }
     /* --- stok --- */
