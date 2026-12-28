@@ -2634,7 +2634,7 @@ async function katalogPublish(say) {
   return stats;
 }
 /* REG 01: katalog customer belum punya repo sendiri, jadi terbit otomatis bawaannya MATI (nyalakan di menu Katalog setelah KATALOG_REPO diisi) */
-const katAutoOn = () => { try { return localStorage.getItem('hub_kat_auto') === '1'; } catch (e) { return false; } };
+const katAutoOn = () => false; /* REG 01 tidak memakai Katalog Produk */
 async function katInfoLoad() {
   const el = $('#katInfo'); if (!el) return;
   try { await katCfgLoad(); } catch (e) { App.katInfoErr = errMsg(e); }
@@ -6048,7 +6048,7 @@ const MENU_GROUPS = [
   { k: 'g_sales', t: 'Penjualan', icon: 'area', ic: '📊', d: 'Omset, target, tim, promo & channel', secs: [['Pantau & laporan', ['omset', 'report']], ['Analisa penjualan', ['trend', 'growth', 'pica']], ['Tim & member', ['ra', 'eac']], ['Promo & channel', ['juknis', 'promo', 'omni']]] },
   { k: 'g_stock', t: 'Stok & Produk', icon: 'produk', ic: '📦', d: 'Produk, kelola stok, display & opname', secs: [['Produk', ['produk', 'pareto', 'health', 'ssr', 'lost']], ['Kelola stok', ['transfer', 'ro', 'promostock']], ['Display & opname', ['detention', 'bc']], ['Bin SA', ['satr', 'sabo']]] },
   { k: 'g_ops', t: 'Operasional', icon: 'task', ic: '📋', d: 'Kumpulan link kerja', secs: [['Link kerja', ['links']]] },
-  { k: 'g_admin', t: 'Admin', icon: 'admin', ic: '⚙️', d: 'Kelola data & pengaturan', admin: 1, secs: [['Data & pengaturan', ['admin', 'settings']], ['Kerja BM', ['bm_target', 'bm_dinas']]] }
+  { k: 'g_admin', t: 'Admin', icon: 'admin', ic: '⚙️', d: 'Kelola data & pengaturan', admin: 1, secs: [['Data & pengaturan', ['admin', 'settings']], ['Kerja BM', ['bm_target']]] }
 ];
 const menuInfo = k => { const n = NAV.flatMap(g => g.items || []).find(i => i[0] === k); if (n) return { k, l: n[1], d: n[2] }; const x = MENU_EXTRA[k]; return x ? { k, l: x[0], d: x[1] } : null; };
 const menuGroups = () => MENU_GROUPS.filter(g => !g.admin || App.admin);
@@ -6057,7 +6057,7 @@ const secOf = pg => { const g = groupOf(pg === 'toko' || pg === 'area' ? 'report
 const groupBadge = g => g.secs.reduce((a, x) => a + x[1].reduce((b, k) => b + menuBadge(k), 0), 0);
 const QUICK_MENU = { toko: ['omset', 'report', 'ra', 'ops_task', 'ops_approval', 'ops_info', 'juknis', 'lost'], ic: ['produk', 'transfer', 'ro', 'detention', 'bc', 'health', 'satr', 'admin'], other: ['report', 'omset', 'ra', 'pica', 'ops_approval', 'ops_task', 'transfer', 'omni'] };
 /* menu yang disembunyikan untuk penyederhanaan (Tanya AI, Ringkasan WBR, Task, Approval, Informasi, ESS) */
-const MENU_OFF = ['ai', 'wbr', 'ops_task', 'ops_approval', 'ops_info', 'ops_ess'];
+const MENU_OFF = ['ai', 'wbr', 'ops_task', 'ops_approval', 'ops_info', 'ops_ess', 'bm_dinas'];
 const menuOk = k => !MENU_OFF.includes(k) && !(BM_ONLY.includes(k) && !App.superAdmin) && !((App.user || {}).role === 'ic' && !IC_MENUS.includes(k));
 function menuCatalog() {
   return menuGroups().map(g => ({ k: g.k, t: g.t, ic: g.ic, d: g.d, secs: g.secs.map(([st, ks]) => [st, ks.filter(menuOk).map(menuInfo).filter(Boolean)]).filter(x => x[1].length), items: g.secs.flatMap(x => x[1]).filter(menuOk).map(menuInfo).filter(Boolean) })).filter(g => g.items.length);
@@ -9193,7 +9193,6 @@ function pageAdmin(view) {
   const tsh = (k, l, cls) => `<th class="s ${cls || ''}" data-tgs="${k}" style="cursor:pointer">${l}${tsS.k === k ? (tsS.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>`;
   view.innerHTML = `<div class="stack">${permNote}
     ${uploadChecklist()}
-    ${katalogCard()}
     <section class="card"><div class="card-h"><h3>Upload data</h3><p class="small muted">Item DSR Report, Lost Sale Report, Export by Bin (stok), dan file target. Semua tersimpan di spreadsheet master.</p></div>
       <label class="drop" id="drop"><input type="file" id="fileIn" multiple accept=".xlsx,.xls,.xlsb,.csv,.pdf"><b>Pilih file</b><span class="small muted">atau seret file ke sini. Toko dikenali otomatis dari kolom Location.</span></label>
       <div class="pend" id="pend"></div>
@@ -9226,11 +9225,11 @@ function pageAdmin(view) {
       <div class="row-act">${SHEET_URL ? `<a class="btn" href="${esc(SHEET_URL)}" target="_blank" rel="noopener">Buka spreadsheet master</a>` : ''}<a class="btn" href="${esc(FOLDER_URL)}" target="_blank" rel="noopener">Buka folder project</a><button class="btn" id="rebuildBtn">Perbarui cache</button><span id="rebuildMsg" class="small muted"></span></div></section>
     ${tokoCard()}
     <section class="card"><div class="card-h"><h3>Master artikel & foto</h3></div>
-      <p class="small muted" style="margin-top:0">Diambil otomatis dari <b>Katalog Produk</b>. Update master artikel bulanan dan foto cukup lewat admin Katalog; dashboard ini ikut memakai versi terbaru.</p>
+      <p class="small muted" style="margin-top:0">Upload Master Artikel, Link Foto & List Artikel Promo di Kelola data. Data yang diupload di sini yang dipakai dashboard.</p>
       ${App.mst.status === 'ok' ? `<p class="small">Master artikel: ${App.mst.master ? `<b>${fmtN(Object.keys(App.mst.master.items || {}).length)}</b> artikel-warna · sumber ${esc(App.mst.master.source || '-')} · dibuat ${esc(App.mst.master.generated || '-')}` : '<b style="color:var(--bad)">gagal dimuat</b>'}<br>
         List promo DCNP/SMDS: ${App.mst.promo ? `<b>${fmtN(Object.keys(App.mst.promo.items || {}).length)}</b> artikel-warna · ${esc(App.mst.promo.title || '')} ${esc(App.mst.promo.period || '')} · sumber ${esc(App.mst.promo.source || '-')}` : '<b style="color:var(--bad)">gagal dimuat</b>'}<br>
         Foto produk: ${App.mst.photo ? `<b>${fmtN(Object.keys(App.mst.photo.items || {}).length)}</b> generic · sumber ${esc(App.mst.photo.source || '-')} · dibuat ${esc(App.mst.photo.generated || '-')}` : '<b style="color:var(--bad)">gagal dimuat</b>'}</p>`
-        : App.mst.status === 'err' ? '<p class="small" style="color:var(--bad)">Master & foto belum bisa dimuat dari Katalog Produk. Cek koneksi atau pastikan repo Katalog-Produk aktif.</p>' : '<p class="small muted">Sedang memuat…</p>'}
+        : App.mst.status === 'err' ? '<p class="small" style="color:var(--bad)">Master & foto belum bisa dimuat. Cek koneksi atau pastikan repo Katalog-Produk aktif.</p>' : '<p class="small muted">Sedang memuat…</p>'}
       <div class="row-act"><button class="btn sm" id="mstReload">Muat ulang master & foto</button></div></section>
     <section class="card"><div class="card-h"><h3>Riwayat upload</h3><div class="row-act" style="margin:0"><span id="logMsg" class="small muted"></span><button class="btn sm" id="logRef">↻ Muat ulang</button></div></div><div id="logT"></div></section>
     <section class="card"><div class="card-h"><h3>Hapus data</h3><p class="small muted">Untuk data yang salah upload</p></div>
@@ -9541,8 +9540,8 @@ async function saveAll() {
     for (const m of Object.keys(pend).sort()) {
       /* kirim per paket (toko-tanggal tidak pernah dipecah) */
       const groups = Object.values(pend[m]); let pack = [], sent = 0; const total = groups.reduce((s, g) => s + g.rows.length, 0);
-      const flush = async last => { if (!pack.length) return; say(`Menyimpan penjualan ${fmtMonth(m)} ke spreadsheet… ${fmtN(sent)} / ${fmtN(total)} baris${last ? ' · menyusun ringkasan bulan (bisa 1–2 menit)' : ''}`); const rows = pack; await withRetry(() => apiPost({ a: 'dsr', m, rows, last: !!last })); sent += rows.length; pack = []; };
-      for (const g of groups) { if (pack.length && pack.length + g.rows.length > 4000) await flush(false); pack.push(...g.rows); }
+      const flush = async last => { if (!pack.length) return; say(`Menyimpan penjualan ${fmtMonth(m)} ke spreadsheet… ${fmtN(sent)} / ${fmtN(total)} baris${last ? ' · menyusun ringkasan bulan' : ''}`); const rows = pack; await withRetry(() => apiPost({ a: 'dsr', m, rows, last: !!last })); sent += rows.length; pack = []; };
+      for (const g of groups) { if (pack.length && pack.length + g.rows.length > 2500) await flush(false); pack.push(...g.rows); }
       await flush(true);
     }
     /* --- stok --- */
@@ -9703,7 +9702,7 @@ async function saveAll() {
     await loadAll();
     if (mstSaved) { say('Memuat ulang master artikel, foto & promo…'); await loadMaster(true); }
     /* Katalog Produk ikut diperbarui bila stok atau master berubah */
-    if ((invSaved || mstSaved) && katAutoOn()) {
+    if (false && (invSaved || mstSaved) && katAutoOn()) { /* REG 01: tanpa sinkron Katalog Produk */
       try { const ks = await katalogPublish(say); toast(`Katalog customer terbit: ${fmtN(ks.products)} produk di ${ks.stores} toko`); }
       catch (ke) { console.error(ke); toast('Data tersimpan, tapi katalog gagal terbit: ' + errMsg(ke), 6000); }
     }
