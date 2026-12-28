@@ -9852,8 +9852,11 @@ async function downloadTemplate(m) {
 async function reindexMonths(months, say) {
   const out = [];
   for (let i = 0; i < months.length; i++) {
-    say(`Membaca ulang Item DSR ${fmtMonth(months[i])} dari spreadsheet (${i + 1}/${months.length})…`);
-    const R = await withRetry(() => apiPost({ a: 'reindex', m: months[i] }));
+    const mo = typeof months[i] === 'object' ? months[i] : { m: months[i] }, br = mo.br || [];
+    /* per branch dulu (ringan), lalu digabung; server lama tanpa daftar branch: sekali per bulan */
+    for (let j = 0; j < br.length; j++) { say(`Membaca ulang Item DSR ${fmtMonth(mo.m)} · ${br[j]} (${i + 1}/${months.length})…`); const X = await withRetry(() => apiPost({ a: 'reindex', m: mo.m, br: br[j] })); if (X && X.error) throw new Error(X.message || X.error); }
+    say(`Menyusun ringkasan ${fmtMonth(mo.m)} (${i + 1}/${months.length})…`);
+    const R = await withRetry(() => apiPost(br.length ? { a: 'reindex', m: mo.m, merge: 1 } : { a: 'reindex', m: mo.m }));
     if (R && R.error) throw new Error(R.message || R.error);
     out.push(R);
   }
@@ -9866,7 +9869,7 @@ async function rebuildCache() {
     say('Mencari tab DSR di spreadsheet…');
     let T; try { T = await apiPost({ a: 'dsrTabs' }); } catch (e) { T = null; }
     if (!T || !Array.isArray(T.tabs)) { say('Memproses ulang data di spreadsheet… (bisa 1–2 menit)'); await apiPost({ a: 'rebuild' }); await loadAll(); toast('Cache diperbarui dari spreadsheet'); render(); return; }
-    const L = await reindexMonths(T.tabs.map(x => x.m), say);
+    const L = await reindexMonths(T.tabs.map(x => ({ m: x.m, br: x.br || [] })), say);
     await loadAll(); App.loaded = new Set(); App.cache = {}; render();
     const el2 = $('#rebuildMsg'); if (el2) el2.innerHTML = '<b>Selesai.</b><br>' + reidxReport(L);
     toast('Indeks penjualan diperbarui dari spreadsheet');
