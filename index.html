@@ -2092,7 +2092,7 @@ const DEFAULT_SETTINGS = {
   windowDays: 90, targetCover: 2, promoShare: 60, statementPct: 75,
   autoThreshold: true, manual: { t1: 1, t2: 2, t3: 4 },
   excludeBrands: 'Z, SERVICE', excludeKeywords: 'PAPER BAG, VOUCHER, REPARASI, PACKING, FREE GIFT',
-  billStatuses: {}, txTypes: {}, achGreen: 100, achYellow: 95, defaultValue: 'g', excludeSales: true, storeOrder: 'code'
+  billStatuses: {}, txTypes: {}, achGreen: 100, achYellow: 95, defaultValue: 'g', excludeSales: true, storeOrder: 'code', salesBrands: 'EIGER, OUTLIVE'
 };
 const splitList = v => String(v || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
 function quantile(arr, p) { if (!arr.length) return 0; const pos = (arr.length - 1) * p, lo = Math.floor(pos), hi = Math.ceil(pos); return arr[lo] + (arr[hi] - arr[lo]) * (pos - lo); }
@@ -2250,6 +2250,14 @@ function computeLastDate() {
 }
 function mergeSku(dict) { for (const k in dict) { const v = dict[k] || [], o = App.sku[k] || []; const n = Math.max(v.length, o.length), r = []; for (let i = 0; i < n; i++) r[i] = o[i] || v[i] || ''; App.sku[k] = r; } }
 /* ================= turunan data ================= */
+/* brand yang dihitung sebagai SALES (sama dengan laporan internal "EIGER + OL" = Sales Report CARE brand ZEIG & ZOTL).
+   Consignment, service, paper bag (brand Z) dll. tidak masuk nilai sales. Brand dibaca dari kolom Brand di Item DSR. */
+function brandOk(l) {
+  const S = SET(), L = App.cache.slB || (App.cache.slB = splitList(S.salesBrands == null ? 'EIGER, OUTLIVE' : S.salesBrands));
+  if (!L.length) return true;
+  const b = String(((App.dsrSku || {})[l.sku] || App.sku[l.sku] || [])[4] || '').toUpperCase();
+  return !b || L.includes(b);
+}
 /* produk dikecualikan dari analisis produk (sama dengan logika tim): brand, kata kunci, SKU 81/ES, atau disembunyikan manual */
 /* Eco Friendly Shopping Bag: selalu dikeluarkan dari semua perhitungan (sales, target, RA, omni, produk & stok), apa pun pengaturannya */
 function isEco(sku) {
@@ -3450,9 +3458,9 @@ function reportData(D, val) {
   const mk = () => ({ v: 0, q: 0, trx: new Set() });
   const cum = new Map(), dd = new Map();
   for (const l of App.lines) {
-    /* nilai sales = SEMUA item di Item DSR (termasuk paper bag, shopping bag & voucher), sama seperti Sales Report CARE;
+    /* nilai sales = item brand EIGER & OUTLIVE di Item DSR (sama dengan laporan internal EIGER + OL);
        paper bag tetap tidak dihitung di qty/UPT */
-    if (l.d < from || l.d > D || !lineOk(l)) continue;
+    if (l.d < from || l.d > D || !lineOk(l) || !brandOk(l)) continue;
     const v = val === 'g' ? l.g : l.n, k = l.d + '|' + l.o;
     let a = cum.get(l.s); if (!a) cum.set(l.s, a = mk()); a.v += v; if (!isPB(l.sku)) a.q += l.q; if (l.q > 0) a.trx.add(k);
     if (l.d === D) { let b = dd.get(l.s); if (!b) dd.set(l.s, b = mk()); b.v += v; if (!isPB(l.sku)) b.q += l.q; if (l.q > 0) b.trx.add(k); }
@@ -9893,6 +9901,7 @@ function pageSettings(view) {
     ${phParamCard(PHP(), App.ph && App.ph.idx ? App.ph : null)}${ssrParamCard(SSRP())}
     <section class="card"><div class="card-h"><h3>Parameter analisis</h3></div>
       <div class="grid3">${num('sWin', 'Jendela penjualan untuk saran transfer (hari)', S.windowDays, 14, 365)}${num('sCov', 'Target cover transfer (bulan)', S.targetCover, .5, 6, .5)}</div>
+      <div class="fld" style="margin-top:12px"><label for="sSlBr">Brand yang dihitung sebagai sales (pisahkan koma)</label><input class="inp" id="sSlBr" value="${esc(S.salesBrands == null ? 'EIGER, OUTLIVE' : S.salesBrands)}"><p class="small muted" style="margin:4px 0 0">Sama dengan laporan internal "EIGER + OL" (Sales Report CARE brand ZEIG & ZOTL). Consignment, service & paper bag tidak dihitung. Kosongkan untuk menghitung semua brand.</p></div>
       <div class="fld" style="margin-top:12px"><label for="sBrand">Brand dikecualikan (pisahkan koma)</label><input class="inp" id="sBrand" value="${esc(S.excludeBrands)}"></div>
       <div class="fld" style="margin-top:12px"><label for="sKw">Kata kunci nama produk dikecualikan</label><input class="inp" id="sKw" value="${esc(S.excludeKeywords)}"></div>
       <label class="small" style="display:flex;gap:8px;align-items:center;font-weight:700;margin-top:12px"><input type="checkbox" id="sExSales" ${S.excludeSales !== false ? 'checked' : ''}> Keluarkan produk di atas dari total penjualan di semua menu</label>
@@ -9930,7 +9939,7 @@ function settingsClick(t) {
     const g = id => +($('#' + id) || {}).value;
     const p = {
       windowDays: clampN(g('sWin') || 90, 14, 365), targetCover: clampN(g('sCov') || 2, .5, 6), promoShare: SET().promoShare, statementPct: SET().statementPct,
-      excludeBrands: $('#sBrand').value, excludeKeywords: $('#sKw').value, excludeSales: !!($('#sExSales') || {}).checked, achGreen: clampN(g('sGreen') || 100, 1, 300), achYellow: clampN(g('sYellow') || 95, 0, 300), defaultValue: $('#sVal').value,
+      salesBrands: ($('#sSlBr') || {}).value || '', excludeBrands: $('#sBrand').value, excludeKeywords: $('#sKw').value, excludeSales: !!($('#sExSales') || {}).checked, achGreen: clampN(g('sGreen') || 100, 1, 300), achYellow: clampN(g('sYellow') || 95, 0, 300), defaultValue: $('#sVal').value,
       manual: SET().manual
     };
     if (p.achYellow > p.achGreen) p.achYellow = p.achGreen;
