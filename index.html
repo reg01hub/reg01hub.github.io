@@ -2257,7 +2257,7 @@ function brandOk(l) {
   if (!L.length) return true;
   const m = (App.dsrSku || {})[l.sku] || App.sku[l.sku] || [], b = String(m[4] || '').toUpperCase(), nm = String(m[0] || '').toUpperCase();
   /* paper bag & eco friendly bag (walau brand EIGER) tidak dihitung sebagai sales, sama dengan Sales Report CARE */
-  if (/PAPER\W*BAG/.test(nm) || isEco(l.sku)) return false;
+  if (/PAPER\W*BAG/.test(nm) || isEco(l.sku) || /VOUCHER/.test(nm) || /VOUCHER/.test(String(m[2] || '').toUpperCase())) return false;   /* voucher yang dijual juga tidak dihitung */
   return !b || L.includes(b);
 }
 /* produk dikecualikan dari analisis produk (sama dengan logika tim): brand, kata kunci, SKU 81/ES, atau disembunyikan manual */
@@ -2358,7 +2358,7 @@ function srDaily(c, iso) {
 function srLast() { let L = null; for (const m in App.sr) { const M = App.sr[m]; const ds = [...(M.days || []), ...(M.cums || [])]; if (ds.length) { const iso = m + '-' + pad(Math.max(...ds)); if (!L || iso > L) L = iso; } } return L; }
 const repLast = () => { const a = App.lastDate, b = srLast(); return !a ? b : !b ? a : (a > b ? a : b); };
 /* produk yang dikecualikan (paper bag, voucher, artikel disembunyikan, dll.) tidak ikut total penjualan di semua menu, kecuali Monitoring OmniChannel */
-/* SATU aturan sales untuk semua menu (sama dengan laporan internal EIGER + OL): brand EIGER & OUTLIVE, tanpa paper bag & eco bag.
+/* SATU aturan sales untuk semua menu (sama dengan laporan internal EIGER + OL): brand EIGER & OUTLIVE, tanpa paper bag, eco bag & voucher.
    Dipakai linesIn() sehingga Monitoring Sales, Ringkasan Performance, Trend, Pareto, Growth, PICA, RA, EAC, Promo, Omni, dll. sinkron. */
 const salesOk = l => brandOk(l);
 /* sales harian dari ringkasan server: pakai kolom EIGER + OUTLIVE (e) bila aturan brand masih default */
@@ -4186,7 +4186,7 @@ function pageRA(view) {
   /* rincian isi pool (admin, 1 toko): untuk mencocokkan dengan tarikan HO transaksi per transaksi */
   let poolDiag = '';
   if (App.admin && st) {
-    const exWhy = l => { if (isEco(l.sku)) return 'ECO FRIENDLY SHOPPING BAG'; { const mm = (App.dsrSku || {})[l.sku] || App.sku[l.sku] || [], bb = String(mm[4] || '').toUpperCase(); if (/PAPER\W*BAG/i.test(String(mm[0] || ''))) return 'PAPER BAG'; if (bb && !splitList(SET().salesBrands == null ? 'EIGER, OUTLIVE' : SET().salesBrands).includes(bb)) return 'brand ' + bb + ' (bukan sales)'; } const S = SET(), m = App.sku[l.sku] || [], nm = String(m[0] || '').toUpperCase(), c4 = String(m[2] || '').toUpperCase(), br = String(m[4] || '').toUpperCase();
+    const exWhy = l => { if (isEco(l.sku)) return 'ECO FRIENDLY SHOPPING BAG'; { const mm = (App.dsrSku || {})[l.sku] || App.sku[l.sku] || [], bb = String(mm[4] || '').toUpperCase(); if (/PAPER\W*BAG/i.test(String(mm[0] || ''))) return 'PAPER BAG'; if (/VOUCHER/i.test(String(mm[0] || '') + ' ' + String(mm[2] || ''))) return 'VOUCHER'; if (bb && !splitList(SET().salesBrands == null ? 'EIGER, OUTLIVE' : SET().salesBrands).includes(bb)) return 'brand ' + bb + ' (bukan sales)'; } const S = SET(), m = App.sku[l.sku] || [], nm = String(m[0] || '').toUpperCase(), c4 = String(m[2] || '').toUpperCase(), br = String(m[4] || '').toUpperCase();
       if (br && splitList(S.excludeBrands).includes(br)) return 'brand ' + br; if (/^(81|ES)/i.test(l.sku)) return 'SKU ' + l.sku.slice(0, 2); const kw = splitList(S.excludeKeywords).find(k => nm.includes(k) || c4 === k); if (kw) return kw; return 'artikel disembunyikan'; };
     const comp = new Map(), ord = new Map();
     for (const l of App.lines) {
@@ -9908,7 +9908,7 @@ function pageSettings(view) {
     ${phParamCard(PHP(), App.ph && App.ph.idx ? App.ph : null)}${ssrParamCard(SSRP())}
     <section class="card"><div class="card-h"><h3>Parameter analisis</h3></div>
       <div class="grid3">${num('sWin', 'Jendela penjualan untuk saran transfer (hari)', S.windowDays, 14, 365)}${num('sCov', 'Target cover transfer (bulan)', S.targetCover, .5, 6, .5)}</div>
-      <div class="fld" style="margin-top:12px"><label for="sSlBr">Brand yang dihitung sebagai sales (pisahkan koma)</label><input class="inp" id="sSlBr" value="${esc(S.salesBrands == null ? 'EIGER, OUTLIVE' : S.salesBrands)}"><p class="small muted" style="margin:4px 0 0">Sama dengan laporan internal "EIGER + OL" (Sales Report CARE brand ZEIG & ZOTL). Consignment, service, paper bag & eco friendly bag tidak dihitung. Kosongkan untuk menghitung semua brand.</p></div>
+      <div class="fld" style="margin-top:12px"><label for="sSlBr">Brand yang dihitung sebagai sales (pisahkan koma)</label><input class="inp" id="sSlBr" value="${esc(S.salesBrands == null ? 'EIGER, OUTLIVE' : S.salesBrands)}"><p class="small muted" style="margin:4px 0 0">Sama dengan laporan internal "EIGER + OL" (Sales Report CARE brand ZEIG & ZOTL). Consignment, service, paper bag, eco friendly bag & penjualan voucher tidak dihitung. Kosongkan untuk menghitung semua brand.</p></div>
       <div class="fld" style="margin-top:12px"><label for="sBrand">Brand dikecualikan (pisahkan koma)</label><input class="inp" id="sBrand" value="${esc(S.excludeBrands)}"></div>
       <div class="fld" style="margin-top:12px"><label for="sKw">Kata kunci nama produk dikecualikan</label><input class="inp" id="sKw" value="${esc(S.excludeKeywords)}"></div>
       <p class="small muted" style="margin:12px 0 0">Brand &amp; kata kunci di atas hanya menyaring <b>daftar produk</b> (Pareto, Kesehatan Barang, stok). Total penjualan di semua menu mengikuti aturan "Brand yang dihitung sebagai sales".</p>
