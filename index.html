@@ -2255,7 +2255,9 @@ function mergeSku(dict) { for (const k in dict) { const v = dict[k] || [], o = A
 function brandOk(l) {
   const S = SET(), L = App.cache.slB || (App.cache.slB = splitList(S.salesBrands == null ? 'EIGER, OUTLIVE' : S.salesBrands));
   if (!L.length) return true;
-  const b = String(((App.dsrSku || {})[l.sku] || App.sku[l.sku] || [])[4] || '').toUpperCase();
+  const m = (App.dsrSku || {})[l.sku] || App.sku[l.sku] || [], b = String(m[4] || '').toUpperCase(), nm = String(m[0] || '').toUpperCase();
+  /* paper bag & eco friendly bag (walau brand EIGER) tidak dihitung sebagai sales, sama dengan Sales Report CARE */
+  if (/PAPER\W*BAG/.test(nm) || isEco(l.sku)) return false;
   return !b || L.includes(b);
 }
 /* produk dikecualikan dari analisis produk (sama dengan logika tim): brand, kata kunci, SKU 81/ES, atau disembunyikan manual */
@@ -2356,7 +2358,11 @@ function srDaily(c, iso) {
 function srLast() { let L = null; for (const m in App.sr) { const M = App.sr[m]; const ds = [...(M.days || []), ...(M.cums || [])]; if (ds.length) { const iso = m + '-' + pad(Math.max(...ds)); if (!L || iso > L) L = iso; } } return L; }
 const repLast = () => { const a = App.lastDate, b = srLast(); return !a ? b : !b ? a : (a > b ? a : b); };
 /* produk yang dikecualikan (paper bag, voucher, artikel disembunyikan, dll.) tidak ikut total penjualan di semua menu, kecuali Monitoring OmniChannel */
-const salesOk = l => !isEco(l.sku) && !(SET().excludeSales !== false && isPB(l.sku));
+/* SATU aturan sales untuk semua menu (sama dengan laporan internal EIGER + OL): brand EIGER & OUTLIVE, tanpa paper bag & eco bag.
+   Dipakai linesIn() sehingga Monitoring Sales, Ringkasan Performance, Trend, Pareto, Growth, PICA, RA, EAC, Promo, Omni, dll. sinkron. */
+const salesOk = l => brandOk(l);
+/* sales harian dari ringkasan server: pakai kolom EIGER + OUTLIVE (e) bila aturan brand masih default */
+const useE = () => { const S = SET(); return S.salesBrands == null || splitList(S.salesBrands).join() === 'EIGER,OUTLIVE'; };
 const linesIn = (from, to, store) => {
   const k = 'li|' + from + '|' + to + '|' + (store || '') + '|' + (store ? '' : (App.ui.typeF || '') + '/' + (App.ui.brF || '') + '|' + (scopeOn() ? App.ui.scope : '') + '|' + stPick().join(','));
   const c = App.cache[k]; if (c) return c;
@@ -4180,7 +4186,7 @@ function pageRA(view) {
   /* rincian isi pool (admin, 1 toko): untuk mencocokkan dengan tarikan HO transaksi per transaksi */
   let poolDiag = '';
   if (App.admin && st) {
-    const exWhy = l => { if (isEco(l.sku)) return 'ECO FRIENDLY SHOPPING BAG'; const S = SET(), m = App.sku[l.sku] || [], nm = String(m[0] || '').toUpperCase(), c4 = String(m[2] || '').toUpperCase(), br = String(m[4] || '').toUpperCase();
+    const exWhy = l => { if (isEco(l.sku)) return 'ECO FRIENDLY SHOPPING BAG'; { const mm = (App.dsrSku || {})[l.sku] || App.sku[l.sku] || [], bb = String(mm[4] || '').toUpperCase(); if (/PAPER\W*BAG/i.test(String(mm[0] || ''))) return 'PAPER BAG'; if (bb && !splitList(SET().salesBrands == null ? 'EIGER, OUTLIVE' : SET().salesBrands).includes(bb)) return 'brand ' + bb + ' (bukan sales)'; } const S = SET(), m = App.sku[l.sku] || [], nm = String(m[0] || '').toUpperCase(), c4 = String(m[2] || '').toUpperCase(), br = String(m[4] || '').toUpperCase();
       if (br && splitList(S.excludeBrands).includes(br)) return 'brand ' + br; if (/^(81|ES)/i.test(l.sku)) return 'SKU ' + l.sku.slice(0, 2); const kw = splitList(S.excludeKeywords).find(k => nm.includes(k) || c4 === k); if (kw) return kw; return 'artikel disembunyikan'; };
     const comp = new Map(), ord = new Map();
     for (const l of App.lines) {
@@ -4708,14 +4714,15 @@ async function loadDaily() {
   const M = new Map(), N = {}; let nDsr = 0;
   for (const r of C.rows || []) { M.set(r[1] + '|' + r[0], r[3]); if (r[2]) N[r[1]] = r[2]; }
   const S = (App.index && App.index.sales) || {};
-  for (const m in S) for (const c in S[m]) { const x = S[m][c]; if (!x || !x.g) continue; for (const d of x.d || []) { M.set(c + '|' + m + '-' + pad(d), +x.g[d] || 0); nDsr++; } }
+  /* sales harian brand EIGER + OUTLIVE (x.e); data lama yang belum dihitung ulang memakai total semua item (x.g) */
+  for (const m in S) for (const c in S[m]) { const x = S[m][c]; if (!x || !x.g) continue; const V = x.e && useE() ? x.e : x.g; for (const d of x.d || []) { M.set(c + '|' + m + '-' + pad(d), +V[d] || 0); nDsr++; } }
   let minY = '9999'; for (const k of M.keys()) { const y = k.slice(-10, -6); if (y < minY) minY = y; }
   App.daily = { map: M, names: N, nDsr, minY };
 }
 /* sales tahun berjalan per toko per tanggal: dari ringkasan DSR (gross, semua item) atau, bila tidak ada, dari data sales harian ringkas */
 function tyVal(c, iso) {
   const x = (App.index.sales[iso.slice(0, 7)] || {})[c], dd = +iso.slice(8);
-  if (x && (x.d || []).includes(dd)) { if (x.g) return x.g[dd] || 0; let t = 0, ok = false; for (const l of App.lines) if (l.s === c && l.d === iso) { t += l.g; ok = true; } if (ok) return t; }
+  if (x && (x.d || []).includes(dd)) { const V = x.e && useE() ? x.e : x.g; if (V && (x.e || !App.lines.length)) return V[dd] || 0; let t = 0, ok = false; for (const l of App.lines) if (l.s === c && l.d === iso) { ok = true; if (lineOk(l) && salesOk(l)) t += l.g; } if (ok) return t; if (V) return V[dd] || 0; }
   const v = App.daily && App.daily.map.get(c + '|' + iso); return v == null ? null : v;
 }
 const lyDate = (iso, basis) => { if (basis === 'lm') return lmISO(iso); if (basis === 'dow') return addDays(iso, -364); const y = +iso.slice(0, 4) - 1, md = iso.slice(5); return md === '02-29' ? y + '-02-28' : y + '-' + md; };
@@ -4734,14 +4741,14 @@ function gwDetail(o) {
     if (!U.gwLoading) { U.gwLoading = 1; Promise.all(need.map(loadMonth)).then(() => { U.gwLoading = 0; if (App.page === 'growth') render(); }, () => { U.gwLoading = 0; }); }
     out.kpi = `<section class="card"><div class="loading" style="min-height:90px"><span class="spin"></span>Memuat Item DSR ${fmtMonth(o.m)} & ${fmtMonth(lyM)} untuk growth transaksi, basket, UPT, MC & promo…</div></section>`; return out;
   }
-  const ss = o.ss, lyLines = linesIn(lyFrom, lyTo).filter(l => ss.has(l.s));
+  const ss = o.ss, lyLines = linesIn(lyFrom, lyTo).filter(l => ss.has(l.s) && brandOk(l));
   if (!lyLines.length) {
     out.kpi = `<div class="note"><b>Growth transaksi, basket size, UPT, MC & promo</b> butuh Item DSR <b>${fmtMonth(lyM)}</b> (bulan yang sama tahun lalu). ${App.admin ? 'Upload Item DSR ' + fmtMonth(lyM) + ' di Kelola data, nanti bagian ini otomatis muncul.' : 'Admin belum mengunggah Item DSR ' + fmtMonth(lyM) + '.'}</div>`; return out;
   }
   /* hanya pasangan tanggal yang ada datanya di kedua tahun, supaya sebanding */
   const lyHave = new Set(lyLines.map(l => l.d)), pairs = o.dM.filter(d => lyHave.has(lyDate(d, o.basis)));
   const tySet = new Set(pairs), lySet = new Set(pairs.map(d => lyDate(d, o.basis)));
-  const TY = linesIn(o.dM[0], o.D).filter(l => tySet.has(l.d) && ss.has(l.s)), LY = lyLines.filter(l => lySet.has(l.d));
+  const TY = linesIn(o.dM[0], o.D).filter(l => tySet.has(l.d) && ss.has(l.s) && brandOk(l)), LY = lyLines.filter(l => lySet.has(l.d));
   const miss = o.dM.length - pairs.length;
   const stat = L => { const trx = new Set(); let q = 0, v = 0; for (const l of L) { v += VAL(l); if (!isPB(l.sku)) q += l.q; if (l.q > 0) trx.add(l.s + l.d + l.o); } const n = trx.size; return { v, q, n, bs: n ? v / n : null, upt: n ? q / n : null }; };
   const gr = (t, l) => t != null && l ? t / l - 1 : null;
@@ -4845,7 +4852,7 @@ function pageGrowth(view) {
   const tot = { c: '', name: 'TOTAL ' + (lfl ? '(like-for-like)' : 'REGIONAL 01') };
   for (const k of KS) { tot[k + 'T'] = use.reduce((a, r) => a + (r[k + 'T'] || 0), 0); tot[k + 'L'] = use.reduce((a, r) => a + (r[k + 'L'] || 0), 0); tot[k + 'G'] = tot[k + 'L'] ? tot[k + 'T'] / tot[k + 'L'] - 1 : null; }
   const DT = gwDetail({ D, m, y: LM ? 'Bulan ini' : y, lm: LM, dM, basis, ss: new Set(use.map(r => r.c)), sm: new Map(use.map(r => [r.c, r])) });
-  setHead(LM ? 'Growth vs Bulan Lalu' : 'Growth vs Tahun Lalu', `Acuan ${fmtDate(D)} vs ${fmtDate(lyDate(D, basis))} · ${basis === 'dow' ? 'hari yang sama (364 hari sebelumnya)' : LM ? 'tanggal yang sama bulan lalu (data tahun lalu belum ada)' : 'tanggal yang sama'} · gross semua item`);
+  setHead(LM ? 'Growth vs Bulan Lalu' : 'Growth vs Tahun Lalu', `Acuan ${fmtDate(D)} vs ${fmtDate(lyDate(D, basis))} · ${basis === 'dow' ? 'hari yang sama (364 hari sebelumnya)' : LM ? 'tanggal yang sama bulan lalu (data tahun lalu belum ada)' : 'tanggal yang sama'} · gross brand EIGER + OUTLIVE`);
   const st = U.gwSort || { k: 'yT', dir: 'desc' };
   const srt = use.slice().sort((a, b) => { const x = a[st.k], z = b[st.k]; const r = typeof x === 'string' ? String(x).localeCompare(String(z), 'id') : (x ?? -Infinity) - (z ?? -Infinity); return st.dir === 'asc' ? r : -r; });
   const gc = g => g == null ? '<td class="r">–</td>' : `<td class="r ${g >= 0 ? 'dpos' : 'dneg'}">${g >= 0 ? '+' : ''}${fmtPct(g, 1)}</td>`;
@@ -9901,10 +9908,10 @@ function pageSettings(view) {
     ${phParamCard(PHP(), App.ph && App.ph.idx ? App.ph : null)}${ssrParamCard(SSRP())}
     <section class="card"><div class="card-h"><h3>Parameter analisis</h3></div>
       <div class="grid3">${num('sWin', 'Jendela penjualan untuk saran transfer (hari)', S.windowDays, 14, 365)}${num('sCov', 'Target cover transfer (bulan)', S.targetCover, .5, 6, .5)}</div>
-      <div class="fld" style="margin-top:12px"><label for="sSlBr">Brand yang dihitung sebagai sales (pisahkan koma)</label><input class="inp" id="sSlBr" value="${esc(S.salesBrands == null ? 'EIGER, OUTLIVE' : S.salesBrands)}"><p class="small muted" style="margin:4px 0 0">Sama dengan laporan internal "EIGER + OL" (Sales Report CARE brand ZEIG & ZOTL). Consignment, service & paper bag tidak dihitung. Kosongkan untuk menghitung semua brand.</p></div>
+      <div class="fld" style="margin-top:12px"><label for="sSlBr">Brand yang dihitung sebagai sales (pisahkan koma)</label><input class="inp" id="sSlBr" value="${esc(S.salesBrands == null ? 'EIGER, OUTLIVE' : S.salesBrands)}"><p class="small muted" style="margin:4px 0 0">Sama dengan laporan internal "EIGER + OL" (Sales Report CARE brand ZEIG & ZOTL). Consignment, service, paper bag & eco friendly bag tidak dihitung. Kosongkan untuk menghitung semua brand.</p></div>
       <div class="fld" style="margin-top:12px"><label for="sBrand">Brand dikecualikan (pisahkan koma)</label><input class="inp" id="sBrand" value="${esc(S.excludeBrands)}"></div>
       <div class="fld" style="margin-top:12px"><label for="sKw">Kata kunci nama produk dikecualikan</label><input class="inp" id="sKw" value="${esc(S.excludeKeywords)}"></div>
-      <label class="small" style="display:flex;gap:8px;align-items:center;font-weight:700;margin-top:12px"><input type="checkbox" id="sExSales" ${S.excludeSales !== false ? 'checked' : ''}> Keluarkan produk di atas dari total penjualan di semua menu</label>
+      <p class="small muted" style="margin:12px 0 0">Brand &amp; kata kunci di atas hanya menyaring <b>daftar produk</b> (Pareto, Kesehatan Barang, stok). Total penjualan di semua menu mengikuti aturan "Brand yang dihitung sebagai sales".</p>
       <p class="small muted" style="margin:4px 0 0">Berlaku untuk brand & kata kunci di atas, SKU berawalan 81 atau ES, dan artikel yang disembunyikan lewat "Klasifikasi manual". Produk ini tidak dihitung di sales, qty, UPT, basket, produk, dan kesehatan stok. <b>Pengecualian:</b> Monitoring OmniChannel tetap menghitung semua penjualan, sehingga voucher (Category Lv.4 VOUCHER) tidak terganggu.</p><div class="row-act"><button class="btn primary sSave">Simpan pengaturan</button></div></section>
     <section class="card"><div class="card-h"><h3>Monitoring sales</h3></div>
       <div class="grid3">${num('sGreen', 'Hijau jika %Ach ≥', S.achGreen, 50, 200)}${num('sYellow', 'Kuning jika %Ach ≥', S.achYellow, 0, 200)}
@@ -9939,7 +9946,7 @@ function settingsClick(t) {
     const g = id => +($('#' + id) || {}).value;
     const p = {
       windowDays: clampN(g('sWin') || 90, 14, 365), targetCover: clampN(g('sCov') || 2, .5, 6), promoShare: SET().promoShare, statementPct: SET().statementPct,
-      salesBrands: ($('#sSlBr') || {}).value || '', excludeBrands: $('#sBrand').value, excludeKeywords: $('#sKw').value, excludeSales: !!($('#sExSales') || {}).checked, achGreen: clampN(g('sGreen') || 100, 1, 300), achYellow: clampN(g('sYellow') || 95, 0, 300), defaultValue: $('#sVal').value,
+      salesBrands: ($('#sSlBr') || {}).value || '', excludeBrands: $('#sBrand').value, excludeKeywords: $('#sKw').value, achGreen: clampN(g('sGreen') || 100, 1, 300), achYellow: clampN(g('sYellow') || 95, 0, 300), defaultValue: $('#sVal').value,
       manual: SET().manual
     };
     if (p.achYellow > p.achGreen) p.achYellow = p.achGreen;
