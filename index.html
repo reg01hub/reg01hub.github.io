@@ -2092,7 +2092,7 @@ const DEFAULT_SETTINGS = {
   windowDays: 90, targetCover: 2, promoShare: 60, statementPct: 75,
   autoThreshold: true, manual: { t1: 1, t2: 2, t3: 4 },
   excludeBrands: 'Z, SERVICE', excludeKeywords: 'PAPER BAG, VOUCHER, REPARASI, PACKING, FREE GIFT',
-  billStatuses: {}, txTypes: {}, achGreen: 100, achYellow: 95, defaultValue: 'g', excludeSales: true, storeOrder: 'code', salesBrands: 'EIGER, OUTLIVE'
+  billStatuses: {}, txTypes: {}, achGreen: 100, achYellow: 95, defaultValue: 'g', excludeSales: true, storeOrder: 'code', salesBrands: 'EIGER, OUTLIVE', salesExclude: 'PAPER BAG, ECO FRIENDLY, VOUCHER'
 };
 const splitList = v => String(v || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
 function quantile(arr, p) { if (!arr.length) return 0; const pos = (arr.length - 1) * p, lo = Math.floor(pos), hi = Math.ceil(pos); return arr[lo] + (arr[hi] - arr[lo]) * (pos - lo); }
@@ -2175,7 +2175,7 @@ async function loadAll(opt) {
   App.index = M.index || {}; App.index.sales = App.index.sales || {}; App.index.stock = App.index.stock || {}; App.daily = null;
   App.stores = M.stores || {}; for (const c in App.stores) { const x = App.stores[c]; if (x && x.name) x.name = noBrand(x.name); if (x && x.alias) x.alias = noBrand(x.alias); } App.phMeta = M.phIdx || null; App.commits = M.commits || {};
   App.tgtDetail = M.targets || {}; App.tgtBasis = M.tgtBasis || 'total'; App.targets = targetsFromDetail();
-  App.pendingUsers = M.pendingUsers || 0; App.cacheVer = M.cacheVer || {};
+  App.pendingUsers = M.pendingUsers || 0; App.cacheVer = M.cacheVer || {}; App.eRule = M.eRule || '';
   App.omni = M.omni || {}; App.eac = M.eac || {}; App.hoInfo = M.hoInfo || null; App.juknis = M.juknis || {}; App.bc = M.bc || []; App.aiReady = !!M.aiReady;
   App.log = M.log || []; App.logAt = 0; App.books = M.books || []; App.dataBooks = M.dataBooks || []; App.cells = M.cells || 0;
   { const prev = JSON.stringify(App.mstInfo || null); App.mstInfo = M.mst || {}; App.links = M.links || null; if (App.mst && prev !== 'null' && prev !== JSON.stringify(App.mstInfo)) { if (App.mst.status === 'loading') App.mstStale = true; else if (App.mst.status === 'ok' || App.mst.status === 'err') setTimeout(() => loadMaster(true), 0); } } App.raTgt = M.raTarget || {};
@@ -2252,14 +2252,21 @@ function mergeSku(dict) { for (const k in dict) { const v = dict[k] || [], o = A
 /* ================= turunan data ================= */
 /* brand yang dihitung sebagai SALES (sama dengan laporan internal "EIGER + OL" = Sales Report CARE brand ZEIG & ZOTL).
    Consignment, service, paper bag (brand Z) dll. tidak masuk nilai sales. Brand dibaca dari kolom Brand di Item DSR. */
-function brandOk(l) {
-  const S = SET(), L = App.cache.slB || (App.cache.slB = splitList(S.salesBrands == null ? 'EIGER, OUTLIVE' : S.salesBrands));
-  if (!L.length) return true;
-  const m = (App.dsrSku || {})[l.sku] || App.sku[l.sku] || [], b = String(m[4] || '').toUpperCase(), nm = String(m[0] || '').toUpperCase();
-  /* paper bag & eco friendly bag (walau brand EIGER) tidak dihitung sebagai sales, sama dengan Sales Report CARE */
-  if (/PAPER\W*BAG/.test(nm) || isEco(l.sku) || /VOUCHER/.test(nm) || /VOUCHER/.test(String(m[2] || '').toUpperCase())) return false;   /* voucher yang dijual juga tidak dihitung */
-  return !b || L.includes(b);
+const normK = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+/* aturan sales dari Pengaturan (sama persis dengan yang dipakai server) */
+function salesRule() {
+  if (App.cache.sRule) return App.cache.sRule;
+  const S = SET(), b = splitList(S.salesBrands == null ? 'EIGER, OUTLIVE' : S.salesBrands), x = splitList(S.salesExclude == null ? 'PAPER BAG, ECO FRIENDLY, VOUCHER' : S.salesExclude);
+  return (App.cache.sRule = { b, x, xn: x.map(normK).filter(Boolean), sig: b.join(',') + '|' + x.join(',') });
 }
+/* alasan item TIDAK dihitung sebagai sales ('' = dihitung) */
+function nonSalesWhy(l) {
+  const R = salesRule(), m = (App.dsrSku || {})[l.sku] || App.sku[l.sku] || [], b = String(m[4] || '').toUpperCase();
+  if (b && R.b.length && !R.b.includes(b)) return 'brand ' + b;
+  const t = normK(m[0]) + '|' + normK(m[2]), k = R.x.find((x, i) => R.xn[i] && t.includes(R.xn[i]));
+  return k || '';
+}
+function brandOk(l) { return !nonSalesWhy(l); }
 /* produk dikecualikan dari analisis produk (sama dengan logika tim): brand, kata kunci, SKU 81/ES, atau disembunyikan manual */
 /* Eco Friendly Shopping Bag: selalu dikeluarkan dari semua perhitungan (sales, target, RA, omni, produk & stok), apa pun pengaturannya */
 function isEco(sku) {
@@ -2362,7 +2369,7 @@ const repLast = () => { const a = App.lastDate, b = srLast(); return !a ? b : !b
    Dipakai linesIn() sehingga Monitoring Sales, Ringkasan Performance, Trend, Pareto, Growth, PICA, RA, EAC, Promo, Omni, dll. sinkron. */
 const salesOk = l => brandOk(l);
 /* sales harian dari ringkasan server: pakai kolom EIGER + OUTLIVE (e) bila aturan brand masih default */
-const useE = () => { const S = SET(); return S.salesBrands == null || splitList(S.salesBrands).join() === 'EIGER,OUTLIVE'; };
+const useE = () => !!App.eRule && App.eRule === salesRule().sig;
 const linesIn = (from, to, store) => {
   const k = 'li|' + from + '|' + to + '|' + (store || '') + '|' + (store ? '' : (App.ui.typeF || '') + '/' + (App.ui.brF || '') + '|' + (scopeOn() ? App.ui.scope : '') + '|' + stPick().join(','));
   const c = App.cache[k]; if (c) return c;
@@ -4186,7 +4193,7 @@ function pageRA(view) {
   /* rincian isi pool (admin, 1 toko): untuk mencocokkan dengan tarikan HO transaksi per transaksi */
   let poolDiag = '';
   if (App.admin && st) {
-    const exWhy = l => { if (isEco(l.sku)) return 'ECO FRIENDLY SHOPPING BAG'; { const mm = (App.dsrSku || {})[l.sku] || App.sku[l.sku] || [], bb = String(mm[4] || '').toUpperCase(); if (/PAPER\W*BAG/i.test(String(mm[0] || ''))) return 'PAPER BAG'; if (/VOUCHER/i.test(String(mm[0] || '') + ' ' + String(mm[2] || ''))) return 'VOUCHER'; if (bb && !splitList(SET().salesBrands == null ? 'EIGER, OUTLIVE' : SET().salesBrands).includes(bb)) return 'brand ' + bb + ' (bukan sales)'; } const S = SET(), m = App.sku[l.sku] || [], nm = String(m[0] || '').toUpperCase(), c4 = String(m[2] || '').toUpperCase(), br = String(m[4] || '').toUpperCase();
+    const exWhy = l => { if (isEco(l.sku)) return 'ECO FRIENDLY SHOPPING BAG'; { const w = nonSalesWhy(l); if (w) return w + ' (aturan sales)'; } const S = SET(), m = App.sku[l.sku] || [], nm = String(m[0] || '').toUpperCase(), c4 = String(m[2] || '').toUpperCase(), br = String(m[4] || '').toUpperCase();
       if (br && splitList(S.excludeBrands).includes(br)) return 'brand ' + br; if (/^(81|ES)/i.test(l.sku)) return 'SKU ' + l.sku.slice(0, 2); const kw = splitList(S.excludeKeywords).find(k => nm.includes(k) || c4 === k); if (kw) return kw; return 'artikel disembunyikan'; };
     const comp = new Map(), ord = new Map();
     for (const l of App.lines) {
@@ -5427,6 +5434,16 @@ document.addEventListener('change', async e => {
     App._pxOnce = { name: f.name, b64: pxB64(buf) }; render(); }
 });
 document.addEventListener('click', e => { const t = e.target; if (t && t.id === 'pxGo') pxRun(); });
+/* simpan aturan perhitungan sales (Pengaturan) */
+document.addEventListener('click', async e => {
+  const t = e.target; if (!t || (t.id !== 'ruleSave' && t.id !== 'ruleReset')) return;
+  if (!App.admin) return toast('Khusus admin');
+  const before = salesRule().sig;
+  const p = t.id === 'ruleReset' ? { salesBrands: 'EIGER, OUTLIVE', salesExclude: 'PAPER BAG, ECO FRIENDLY, VOUCHER' } : { salesBrands: ($('#sSlBr') || {}).value || '', salesExclude: ($('#sSlEx') || {}).value || '' };
+  if (t.id === 'ruleReset' && !confirm('Kembalikan aturan sales ke default (EIGER, OUTLIVE · tanpa PAPER BAG, ECO FRIENDLY, VOUCHER)?')) return;
+  await saveSettings(p, 'Aturan sales disimpan');
+  if (salesRule().sig !== before) toast('Aturan sales disimpan · klik Perbarui cache di Kelola data agar Growth & pembanding ikut aturan baru');
+});
 
 /* ===== PICA › Rencana & komitmen + Monitoring komitmen harian =====
    Komitmen per toko per bulan disimpan di pengaturan: SET().commit['YYYY-MM'][toko] = { t: transaksi/hari, b: basket size, u: UPT, from: tanggal mulai } */
@@ -9905,10 +9922,17 @@ function pageSettings(view) {
   const ovRows = Object.entries(App.overrides || {}).map(([a, o]) => ({ art: a, name: artInfo(a).name, status: o.status || '', hidden: !!o.hidden }));
   const num = (id, label, v, min, max, step = 1) => `<div class="fld"><label for="${id}">${label}</label><input class="inp" type="number" id="${id}" value="${v}" min="${min}" max="${max}" step="${step}"></div>`;
   view.innerHTML = `<div class="stack">
+    <section class="card" id="ruleCard"><div class="card-h"><h3>Aturan perhitungan sales</h3><span class="small muted">berlaku di semua menu · default = sama dengan laporan sales internal</span></div>
+      ${App.eRule && App.eRule !== salesRule().sig ? `<div class="note" style="border-color:var(--warn,#d97706)"><b>Aturan sales sudah diubah.</b> Klik <b>Perbarui cache</b> di Kelola data agar Growth vs Tahun Lalu & pembanding ikut aturan baru.</div>` : ''}
+      <div class="fld"><label for="sSlBr">Brand yang dihitung sebagai sales (pisahkan koma, kosongkan = semua brand)</label><input class="inp" id="sSlBr" value="${esc(S.salesBrands == null ? 'EIGER, OUTLIVE' : S.salesBrands)}"></div>
+      <div class="fld" style="margin-top:12px"><label for="sSlEx">Item yang TIDAK dihitung sebagai sales (kata kunci nama SKU / kategori Lv4, pisahkan koma)</label><input class="inp" id="sSlEx" value="${esc(S.salesExclude == null ? 'PAPER BAG, ECO FRIENDLY, VOUCHER' : S.salesExclude)}"></div>
+      <p class="small muted" style="margin:8px 0 0">Sales = gross Item DSR untuk <b>${salesRule().b.length ? salesRule().b.length + ' brand di atas' : 'semua brand'}</b>${salesRule().x.length ? ', tanpa item yang mengandung <b>' + salesRule().x.length + ' kata kunci di atas</b>' : ''}. Aturan ini dipakai Monitoring Sales, Ringkasan Performance, Beranda, Trend, Growth, PICA, RA, EAC, Promo, Pareto & Omni. Setelah mengubah, klik <b>Perbarui cache</b> di Kelola data.</p>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn primary" id="ruleSave">Simpan aturan sales</button><button class="btn ghost" id="ruleReset">Kembalikan ke default</button></div>
+    </section>
     ${phParamCard(PHP(), App.ph && App.ph.idx ? App.ph : null)}${ssrParamCard(SSRP())}
     <section class="card"><div class="card-h"><h3>Parameter analisis</h3></div>
       <div class="grid3">${num('sWin', 'Jendela penjualan untuk saran transfer (hari)', S.windowDays, 14, 365)}${num('sCov', 'Target cover transfer (bulan)', S.targetCover, .5, 6, .5)}</div>
-      <div class="fld" style="margin-top:12px"><label for="sSlBr">Brand yang dihitung sebagai sales (pisahkan koma)</label><input class="inp" id="sSlBr" value="${esc(S.salesBrands == null ? 'EIGER, OUTLIVE' : S.salesBrands)}"><p class="small muted" style="margin:4px 0 0">Sama dengan laporan internal "EIGER + OL" (Sales Report CARE brand ZEIG & ZOTL). Consignment, service, paper bag, eco friendly bag & penjualan voucher tidak dihitung. Kosongkan untuk menghitung semua brand.</p></div>
+
       <div class="fld" style="margin-top:12px"><label for="sBrand">Brand dikecualikan (pisahkan koma)</label><input class="inp" id="sBrand" value="${esc(S.excludeBrands)}"></div>
       <div class="fld" style="margin-top:12px"><label for="sKw">Kata kunci nama produk dikecualikan</label><input class="inp" id="sKw" value="${esc(S.excludeKeywords)}"></div>
       <p class="small muted" style="margin:12px 0 0">Brand &amp; kata kunci di atas hanya menyaring <b>daftar produk</b> (Pareto, Kesehatan Barang, stok). Total penjualan di semua menu mengikuti aturan "Brand yang dihitung sebagai sales".</p>
@@ -9946,7 +9970,7 @@ function settingsClick(t) {
     const g = id => +($('#' + id) || {}).value;
     const p = {
       windowDays: clampN(g('sWin') || 90, 14, 365), targetCover: clampN(g('sCov') || 2, .5, 6), promoShare: SET().promoShare, statementPct: SET().statementPct,
-      salesBrands: ($('#sSlBr') || {}).value || '', excludeBrands: $('#sBrand').value, excludeKeywords: $('#sKw').value, achGreen: clampN(g('sGreen') || 100, 1, 300), achYellow: clampN(g('sYellow') || 95, 0, 300), defaultValue: $('#sVal').value,
+      excludeBrands: $('#sBrand').value, excludeKeywords: $('#sKw').value, achGreen: clampN(g('sGreen') || 100, 1, 300), achYellow: clampN(g('sYellow') || 95, 0, 300), defaultValue: $('#sVal').value,
       manual: SET().manual
     };
     if (p.achYellow > p.achGreen) p.achYellow = p.achGreen;
