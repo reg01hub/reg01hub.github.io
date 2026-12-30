@@ -9379,6 +9379,42 @@ async function deleteByLog(id) {
   catch (er) { console.error(er); toast('Gagal menghapus: ' + errMsg(er)); }
 }
 const errMsg = e => e && e.code === 'auth' ? 'password admin salah atau sudah diganti. Masuk ulang.' : e && e.code === 'busy' ? 'server sedang sibuk, coba lagi.' : ((e && e.message) || String(e));
+/* DSR: toko di file yang bukan toko REG 01 (akan dibuang). Toko lama yang sudah tutup bisa ditambahkan ke daftar toko
+   (status Tutup) supaya penjualan tahun lalunya tetap dihitung di Growth branch & regional. */
+/* kota/area Jabodetabek & Banten (cakupan REG 01): dicocokkan ke kata di nama toko, termasuk nama yang terpotong */
+const CUT_CITY = ['JAKARTA', 'JAKTIM', 'JAKSEL', 'JAKBAR', 'JAKUT', 'JAKPUS', 'BOGOR', 'BGR', 'DEPOK', 'TANGERANG', 'TANGSEL', 'TGR', 'BEKASI', 'BKS', 'BANTEN', 'SERANG', 'CILEGON', 'CIBUBUR', 'CIKARANG', 'CIBINONG', 'CILEUNGSI', 'PANDEGLANG', 'RANGKASBITUNG', 'LEBAK', 'CIPUTAT', 'SERPONG', 'BSD', 'KARAWACI', 'BINTARO', 'DKI'];
+function cutLikely(name) {
+  const W = String(name || '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+  return W.some(w => CUT_CITY.some(k => w === k || (w.length >= 4 && k.startsWith(w)) || (/^DKI\d*$/.test(w))));
+}
+function cutStoresHtml(p, i, codes) {
+  if (!codes.length) return '';
+  const row = c => { const s = p.stores[c] || {}, n = noBrand(s.name || ''), g = (s.lines || []).reduce((a, l) => a + l.g, 0);
+    return `<div class="ns-r"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-cutc="${esc(c)}" data-cuti="${i}"><b class="tn">${esc(c)}</b></label><span class="ns-n">${esc(n || '–')}<small class="muted"> · ${fmtN((s.lines || []).length)} baris · ${fmtRp(g)}</small></span>
+      <select class="inp sm" data-cutbr="${esc(c)}"><option value="">Pilih branch</option>${BRANCHES.map(b => `<option>${esc(b)}</option>`).join('')}</select>
+      <select class="inp sm" data-cutst="${esc(c)}"><option value="Tutup">Tutup (toko lama)</option><option value="Aktif">Aktif</option></select></div>`; };
+  const L = codes.filter(c => cutLikely((p.stores[c] || {}).name)), O = codes.filter(c => !L.includes(c));
+  return `<details class="ns-box" style="margin-top:8px"${L.length ? ' open' : ''}><summary class="ns-h" style="cursor:pointer"><b>⚠ ${fmtN(codes.length)} toko di file ini tidak ada di daftar toko REG 01 dan tidak akan disimpan</b><span class="small muted">Cek apakah ada toko REG 01 yang sudah tutup. Centang, pilih branch, lalu tambahkan: toko berstatus <b>Tutup</b> tidak tampil di menu harian, tetapi penjualan tahun lalunya tetap dihitung di <b>Growth branch & regional</b>.</span></summary>
+    ${L.length ? `<div class="small" style="margin:8px 0 4px;font-weight:700">Kemungkinan toko area REG 01 (${L.length})</div><div class="ns-list">${L.map(row).join('')}</div>` : ''}
+    ${O.length ? `<details style="margin-top:6px"><summary class="small" style="cursor:pointer;font-weight:700">Toko lain di luar area (${fmtN(O.length)})</summary><div class="ns-list" style="max-height:260px;overflow:auto">${O.map(row).join('')}</div></details>` : ''}
+    <div class="ns-f"><button class="btn sm primary" data-cutadd="${i}">Tambahkan yang dicentang ke daftar toko REG 01</button></div></details>`;
+}
+async function cutAdd(i) {
+  const p = (App.pending || [])[i]; if (!p) return;
+  const sel = $$(`[data-cutc][data-cuti="${i}"]`).filter(x => x.checked).map(x => x.dataset.cutc);
+  if (!sel.length) return toast('Centang dulu toko yang mau ditambahkan');
+  const noBr = sel.filter(c => !($(`[data-cutbr="${CSS.escape(c)}"]`) || {}).value); if (noBr.length) return toast('Pilih branch untuk toko ' + noBr.join(', '));
+  let ok = 0;
+  for (const c of sel) {
+    const n = noBrand((p.stores[c] || {}).name || ''), br = $(`[data-cutbr="${CSS.escape(c)}"]`).value, st = ($(`[data-cutst="${CSS.escape(c)}"]`) || {}).value || 'Tutup';
+    try { await apiPost({ a: 'storeAdd', code: c, name: n, br, jenis: TYPE_LABEL[siteType(c, n)] || '', st, note: st === 'Tutup' ? 'ditambahkan dari upload DSR (toko lama)' : '' }); ok++; } catch (er) { toast('Gagal menambah ' + c + ': ' + errMsg(er)); }
+  }
+  try { await loadAll(); } catch (e) { }
+  App.cache = {};
+  toast(`✅ ${ok} toko ditambahkan ke daftar toko REG 01. Penjualannya ikut tersimpan saat Simpan ke database.`, 6000);
+  render(); renderPending();
+}
+document.addEventListener('click', e => { const t = e.target && e.target.closest && e.target.closest('[data-cutadd]'); if (t) cutAdd(+t.dataset.cutadd); });
 /* site di file target (kolom Branch DKI 01–04) yang belum ada di daftar toko: tawarkan untuk ditambahkan sebelum disimpan */
 function pendNewSites() {
   const A = AREA(), skip = new Set(App.newSkip || []), M = new Map();
@@ -9479,7 +9515,7 @@ function renderPending0() {
     const A = AREA(), all = Object.keys(p.stores), keep = A ? all.filter(c => A.has(String(c))) : all, cut = all.length - keep.length;
     const st = keep.map(c => p.stores[c]);
     const names = st.map(s => shortName(s.name)).slice(0, 4).join(', ') + (st.length > 4 ? ' +' + (st.length - 4) : '');
-    const scopeNote = cut ? `<div class="d" style="margin-top:4px;color:var(--ok);font-weight:600">✓ File berisi ${fmtN(all.length)} toko (nasional). Yang disimpan hanya <b>${fmtN(keep.length)} toko Regional 01</b>; ${fmtN(cut)} toko di luar Regional 01 otomatis dibuang.</div>` : '';
+    const scopeNote = cut ? `<div class="d" style="margin-top:4px;color:var(--ok);font-weight:600">✓ File berisi ${fmtN(all.length)} toko (nasional). Yang disimpan hanya <b>${fmtN(keep.length)} toko Regional 01</b>; ${fmtN(cut)} toko di luar Regional 01 otomatis dibuang.</div>` + (p.kind === 'DSR' ? cutStoresHtml(p, i, all.filter(c => !(A && A.has(String(c))))) : '') : '';
     if (p.kind === 'DSR') {
       const net = st.reduce((s, x) => s + x.lines.reduce((a, l) => a + l.g, 0), 0), rows = st.reduce((s, x) => s + x.lines.length, 0);
       if (!st.length) return `<div class="pend-i"><span class="k dsr">Penjualan</span><div><div class="f">${esc(p.file)}</div><div class="d" style="color:var(--bad)">Tidak ada toko Regional 01 di file ini (${fmtN(all.length)} toko di luar daftar). File ini tidak akan disimpan.</div></div><button class="btn sm" data-rmp="${i}">Hapus</button></div>`;
