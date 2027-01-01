@@ -337,7 +337,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 /* daily report */
 .rp-top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .rp-tile{display:flex;align-items:stretch;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--surface)}
-.rp-tile span{background:#0B1B4A;color:#fff;font-weight:700;font-size:13px;line-height:1.25;padding:12px 14px;display:flex;align-items:center;width:46%}
+.rp-tile span{background:#0B1B4A;color:#fff;font-weight:700;font-size:13px;line-height:1.25;padding:12px 14px;display:flex;align-items:center;width:46%}.rp-tile span .rp-l{font-style:normal;display:block}
 .rp-tile b{flex:1;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:clamp(26px,3.2vw,36px);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--orange)}
 .rp-tile b.g{color:var(--ok)} .rp-tile b.y{color:var(--orange)} .rp-tile b.r{color:var(--bad)}
 @media (max-width:760px){.rp-top{grid-template-columns:1fr}}
@@ -561,7 +561,7 @@ body.shot.capturing main.wrap{flex:none!important;min-height:0!important;height:
 @media (min-width:900px){body.shot main.wrap{width:1240px;max-width:1240px;margin:0 auto}}
 body.shot .card{box-shadow:none}
 #shotHead{display:flex;justify-content:space-between;align-items:center;gap:16px;background:linear-gradient(120deg,#0B1B4A,#0F3192);color:#fff;border-radius:14px;padding:16px 20px;margin-bottom:16px;border-bottom:4px solid var(--orange)}
-#shotHead .sh-l{display:flex;align-items:center;gap:14px;min-width:0}#shotHead img{height:30px;background:#fff;border-radius:6px;padding:4px 8px}
+#shotHead .sh-l{display:flex;align-items:center;gap:14px;min-width:0}#shotHead img{height:30px;background:#fff;border-radius:6px;padding:4px 8px}#shotHead .sh-mark{display:block;flex:none;width:40px;height:40px}#shotHead .sh-mark svg,#shotHead .sh-mark .reg-mark{width:40px;height:40px;display:block}
 #shotHead b{display:block;font-size:22px;letter-spacing:-.01em}#shotHead span{display:block;font-size:12.5px;opacity:.85}
 #shotHead .sh-r{text-align:right;flex:none}#shotHead .sh-r b{font-size:14px}
 #shotBar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:300;display:flex;gap:8px;align-items:center;background:#0B1B4A;color:#fff;border-radius:999px;padding:8px 10px 8px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:13px;font-weight:700;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 20px)}
@@ -578,7 +578,7 @@ body.shot .card{box-shadow:none}
 .oms-up-l{display:flex;flex-direction:column;gap:3px}.oms-up-l b{color:var(--navy);font-size:15px}
 .oms-slots{display:flex;flex-wrap:wrap;gap:8px}
 .oms-slot{display:flex;flex-direction:column;align-items:center;min-width:86px;padding:8px 10px;border-radius:10px;font-weight:800;font-size:13px;border:1px solid var(--line);background:var(--surface)}
-.oms-slot small{font-weight:600;font-size:11px;color:var(--muted)}.oms-slot.ok{background:var(--ok-bg);border-color:#BFE3D6;color:var(--ok)}.oms-slot.miss{background:var(--bad-bg);border-color:#F3C3BD;color:var(--bad)}.oms-slot.wait{background:var(--orange-tint);color:var(--orange-deep)}
+.oms-slot .sl-ic{font-style:normal;display:block;line-height:1.2;font-size:13px}.oms-slot .sl-t{display:block;white-space:nowrap;line-height:1.3}.oms-slot small{display:block;white-space:nowrap;line-height:1.3;font-weight:600;font-size:11px;color:var(--muted)}.oms-slot.ok{background:var(--ok-bg);border-color:#BFE3D6;color:var(--ok)}.oms-slot.miss{background:var(--bad-bg);border-color:#F3C3BD;color:var(--bad)}.oms-slot.wait{background:var(--orange-tint);color:var(--orange-deep)}
 .pk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}.pk-d{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700}.pk-d span{width:46px;flex:none}.pk-d small{color:var(--muted);font-weight:500}.pk-d select{flex:1;min-width:0}
 .chat-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:start}
 .chat-pre{margin:0;background:#E7FFDB;border:1px solid #CDEFB9;border-radius:10px;padding:12px 14px;font-family:var(--font-mono);font-size:12.5px;line-height:1.5;white-space:pre-wrap;color:#111}
@@ -1265,7 +1265,7 @@ body.shot .pc-tabs{display:none!important}
 @media (max-width:900px){.pc-fg{grid-template-columns:1fr 1fr}}
 .pc-f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}.pc-f .inp{height:44px;font-size:18px;font-weight:700;text-align:right}.pc-f small{font-size:11.5px}
 .pc-res{background:#F1F5FF;border-radius:12px;padding:8px 12px;justify-content:center}.pc-res b{font-size:20px;color:var(--ink)}
-</style>
+html.capz,html.capz body{zoom:1 !important;--z:1 !important}</style>
 </head>
 <body>
 <div id="intro" aria-hidden="true">
@@ -3583,9 +3583,9 @@ function pageReport(view) {
     </div>
     ${noT ? '<div class="note">Target bulan ' + esc(fmtMonth(R.m)) + ' belum diupload. Upload file target di Kelola data agar Target, %Ach dan Diff terisi.</div>' : ''}
     <div class="rp-top">
-      <div class="rp-tile"><span>Monthly Sales Achievement</span><b class="${stCls(R.t.mAch == null ? null : R.t.mAch / (R.cw || 1))}">${fmtPct(R.t.mAch, 1)}</b></div>
-      <div class="rp-tile"><span>Cumulative Sales Achievement</span><b class="${stCls(R.t.cAch)}">${fmtPct(R.t.cAch, 1)}</b></div>
-      <div class="rp-tile"><span>Daily Sales Achievement</span><b class="${stCls(R.t.dAch)}">${fmtPct(R.t.dAch, 1)}</b></div>
+      <div class="rp-tile"><span><em class="rp-l">Monthly Sales Achievement</em></span><b class="${stCls(R.t.mAch == null ? null : R.t.mAch / (R.cw || 1))}">${fmtPct(R.t.mAch, 1)}</b></div>
+      <div class="rp-tile"><span><em class="rp-l">Cumulative Sales Achievement</em></span><b class="${stCls(R.t.cAch)}">${fmtPct(R.t.cAch, 1)}</b></div>
+      <div class="rp-tile"><span><em class="rp-l">Daily Sales Achievement</em></span><b class="${stCls(R.t.dAch)}">${fmtPct(R.t.dAch, 1)}</b></div>
     </div>
     ${rpCards}
     <div class="rp-wrap"><table class="rp"${BV ? ' data-brc="x"' : ''}>
@@ -6617,7 +6617,7 @@ function shotOn2() {
   document.body.classList.add('shot'); render(); document.body.classList.add('shot');
   let h = $('#shotHead'); if (!h) { h = document.createElement('div'); h.id = 'shotHead'; $('main.wrap').prepend(h); }
   const now = new Date();
-  h.innerHTML = `<div class="sh-l"><img src="${esc(($('.brandbar img') || {}).src || '')}" alt=""><div><b>${esc($('#pageTitle').textContent)}</b><span>${esc($('#pageSub').textContent)}</span></div></div><div class="sh-r"><b>REG 01 Hub</b><span>diambil ${now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} ${pad(now.getHours())}.${pad(now.getMinutes())}${App.user ? ' · ' + esc(App.user.name) : ''}</span></div>`;
+  h.innerHTML = `<div class="sh-l"><span class="sh-mark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="40" height="40"><rect width="64" height="64" rx="16" fill="#fff"/><rect x="13.5" y="18" width="20" height="30" rx="10" fill="none" stroke="#0F3192" stroke-width="5.5"/><path d="M41 24 L47.5 18 L47.5 48" fill="none" stroke="#0F3192" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="51" cy="49" r="3.6" fill="#F63D00"/></svg></span><div><b>${esc($('#pageTitle').textContent)}</b><span>${esc($('#pageSub').textContent)}</span></div></div><div class="sh-r"><b>REG 01 Hub</b><span>diambil ${now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} ${pad(now.getHours())}.${pad(now.getMinutes())}${App.user ? ' · ' + esc(App.user.name) : ''}</span></div>`;
   let bar = $('#shotBar'); if (!bar) { bar = document.createElement('div'); bar.id = 'shotBar'; document.body.appendChild(bar); }
   bar.innerHTML = `<span>📸 Mode screenshot · klik ✕ di tiap bagian untuk menyembunyikan</span><button class="btn sm primary" id="shotPng">⬇ Unduh gambar</button><button class="btn sm" id="shotCopy">📋 Salin gambar</button><button class="btn sm" id="shotOff">✕ Selesai</button>`;
   /* tombol sembunyikan per bagian (tidak ikut ter-capture) */
@@ -6669,6 +6669,8 @@ async function shotCapture(copy) {
     const vp = $('#vpMeta'), vpZoomed = App.ui.shotVp && vp ? vp.getAttribute('content') : null;
     if (vpZoomed) { vp.setAttribute('content', 'width=1320, initial-scale=1, viewport-fit=cover'); await new Promise(r => setTimeout(r, 400)); }
     document.body.classList.add('capturing');
+    /* grafik ikut digambar di ukuran 100% (tanpa zoom) supaya lebarnya penuh & label sumbu tidak terpotong di gambar */
+    document.documentElement.classList.add('capz'); await new Promise(r => setTimeout(r, 60));
     try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { }
     shotFit(); const el = $('main.wrap');
     /* batasi skala supaya kanvas tidak melewati batas memori browser HP (kalau lewat, gambar terpotong/kosong) */
@@ -6678,8 +6680,17 @@ async function shotCapture(copy) {
     /* lebar & tinggi gambar TIDAK dipatok dari layout HP: dihitung ulang di salinan (layout desktop) lewat onclone,
        jadi tabel selalu muat penuh dan hasilnya sama dengan di PC */
     const cv = await window.html2canvas(el, { scale, useCORS: true, backgroundColor: getComputedStyle(document.body).backgroundColor || '#F4F6FB', logging: false, windowWidth: 2400, scrollX: 0, scrollY: 0,
-      onclone: doc => { const m = doc.querySelector('main.wrap'); if (!m) return; m.style.margin = '0'; m.style.flex = 'none'; m.style.minHeight = '0'; m.style.height = 'auto'; const w = shotLayout(m); doc.body.style.minWidth = w + 'px'; doc.documentElement.style.minWidth = w + 'px'; } });
-    document.body.classList.remove('capturing');
+      onclone: doc => { const m = doc.querySelector('main.wrap'); if (!m) return;
+        /* html2canvas tidak mendukung CSS zoom (tampilan PC diperkecil 76,5%): tanpa ini huruf & angka saling menumpuk dan sel tabel terpotong.
+           Di salinan untuk gambar, zoom dikembalikan ke 100% lalu lebar halaman dihitung ulang. */
+        const fx = doc.createElement('style'); fx.textContent = 'html,body{zoom:1 !important;--z:1 !important}*{letter-spacing:normal !important}.empty-state{box-shadow:none !important}'; doc.head.appendChild(fx);
+        /* html2canvas salah menata teks polos yang langsung berada di dalam kotak flex/grid (huruf & angka bertumpuk):
+           bungkus teks itu dengan <span> di salinan */
+        try { const win = doc.defaultView; m.querySelectorAll('*').forEach(el => { if (!el.childNodes.length || el.closest('svg')) return; const d = win.getComputedStyle(el).display; if (d.indexOf('flex') < 0 && d.indexOf('grid') < 0) return;
+          Array.from(el.childNodes).forEach(n => { if (n.nodeType === 3 && n.textContent.trim()) { const s = doc.createElement('span'); s.textContent = n.textContent; n.replaceWith(s); } }); }); } catch (e) { }
+        /* label pendek (mis. nama branch "DKI 02") jangan sampai terlipat 2 baris di gambar */
+        try { m.querySelectorAll('td span, td b, td em').forEach(el => { if (!el.children.length && el.textContent.trim().length <= 12) el.style.whiteSpace = 'nowrap'; }); } catch (e) { } m.style.margin = '0'; m.style.flex = 'none'; m.style.minHeight = '0'; m.style.height = 'auto'; const w = shotLayout(m); doc.body.style.minWidth = w + 'px'; doc.documentElement.style.minWidth = w + 'px'; } });
+    document.body.classList.remove('capturing'); document.documentElement.classList.remove('capz'); shotFit();
     if (vpZoomed) { vp.setAttribute('content', vpZoomed); }
     const out = shotTrim(cv, scale);
     const blob = await new Promise(r => out.toBlob(r, 'image/png'));
@@ -6687,7 +6698,7 @@ async function shotCapture(copy) {
     const name = ($('#pageTitle').textContent || 'Integrated Hub').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') + '_' + todayISO() + '.png';
     if (copy && navigator.clipboard && window.ClipboardItem) { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); toast('Gambar tersalin — tempel (Ctrl+V) di WhatsApp Web'); return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Gambar diunduh: ' + name);
-  } catch (e) { document.body.classList.remove('capturing'); toast('Gagal membuat gambar: ' + (e.message || e) + '. Gunakan screenshot biasa (mode ini sudah rapi).', 5000); }
+  } catch (e) { document.documentElement.classList.remove('capz'); document.body.classList.remove('capturing'); document.body.classList.remove('capturing'); toast('Gagal membuat gambar: ' + (e.message || e) + '. Gunakan screenshot biasa (mode ini sudah rapi).', 5000); }
 }
 
 /* ================= Share Omset Harian ================= */
@@ -6739,9 +6750,9 @@ function pageOmset(view) {
   /* status slot jam */
   const nowH = wibH(new Date().toISOString()), isToday = D === today;
   const slot = h => { const hit = snaps.filter(x => x.kind === 'day').find(x => { const hh = wibH(x.at); return hh != null && hh >= h - 0.75 && hh < h + 1.25; });
-    if (hit) return `<span class="oms-slot ok" title="diupload ${esc(hit.byName)}">✅ ${pad(h)}.00<small>${omsTime(hit.at)}</small></span>`;
-    if (isToday && nowH < h + 1.25) return `<span class="oms-slot wait">⏳ ${pad(h)}.00<small>${nowH >= h - 0.75 ? 'sekarang' : 'nanti'}</small></span>`;
-    return `<span class="oms-slot miss">❌ ${pad(h)}.00<small>terlewat</small></span>`; };
+    if (hit) return `<span class="oms-slot ok" title="diupload ${esc(hit.byName)}"><i class="sl-ic">✅</i><b class="sl-t">${pad(h)}.00</b><small>${omsTime(hit.at)}</small></span>`;
+    if (isToday && nowH < h + 1.25) return `<span class="oms-slot wait"><i class="sl-ic">⏳</i><b class="sl-t">${pad(h)}.00</b><small>${nowH >= h - 0.75 ? 'sekarang' : 'nanti'}</small></span>`;
+    return `<span class="oms-slot miss"><i class="sl-ic">❌</i><b class="sl-t">${pad(h)}.00</b><small>terlewat</small></span>`; };
   const pc = v => v == null ? '<td class="r">–</td>' : `<td class="r"><b style="color:${v >= G ? 'var(--ok)' : v >= SET().achYellow / 100 ? 'var(--orange-deep)' : 'var(--bad)'}">${fmtPct(v, 1)}</b></td>`;
   const sh = (k, l) => `<th class="s r" data-omss="${k}">${l}${st.k === k ? (st.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>`;
   const omsRow = r => `<tr${r.piket ? ' style="background:var(--orange-tint)"' : ''}><td><span class="nm">${esc(r.name)}${r.piket ? ' <span class="jk-b or" style="font-size:10px">piket</span>' : ''}</span><span class="sub">${esc(r.c)}</span></td><td class="r">${fmtN(r.tD)}</td><td class="r"><b>${r.sales == null ? '–' : fmtN(r.sales)}</b></td>${pc(r.ach)}<td class="r" style="color:${(r.gap || 0) >= 0 ? 'var(--ok)' : 'var(--bad)'}">${r.gap == null ? '–' : fmtN(r.gap)}</td><td class="r">${r.cum == null ? '–' : fmtN(r.cum)}</td>${pc(r.cAch)}</tr>`;
@@ -6779,7 +6790,7 @@ function pageOmset(view) {
     App.charts.push(new Chart($('#omsChart'), { type: 'line', data: { labels: L.map(x => omsTime(x.at)), datasets: [
       { label: 'Sales area', data: L.map(x => x.rows.filter(r => codes.includes(r[0])).reduce((a, r) => a + r[2], 0)), borderColor: css('--navy'), backgroundColor: css('--navy'), tension: .2, pointRadius: 4 },
       { label: 'Target harian', data: L.map(() => tot.tD), borderColor: css('--ok'), borderDash: [6, 4], pointRadius: 0 }] },
-      options: { maintainAspectRatio: false, plugins: { legend: { labels: { color: ink, boxWidth: 12 } }, tooltip: { callbacks: { label: c => c.dataset.label + ': ' + fmtRpS(c.parsed.y) } } }, scales: { x: { ticks: { color: ink }, grid: { display: false } }, y: { beginAtZero: true, ticks: { color: ink, callback: v => fmtRpS(v) }, grid: { color: css('--line') } } } } }));
+      options: { maintainAspectRatio: false, plugins: { legend: { labels: { color: ink, boxWidth: 12 } }, tooltip: { callbacks: { label: c => c.dataset.label + ': ' + fmtRpS(c.parsed.y) } } }, scales: { x: { ticks: { color: ink }, grid: { display: false } }, y: { beginAtZero: true, suggestedMax: 1000000, ticks: { color: ink, maxTicksLimit: 7, callback: v => fmtRpS(v) }, grid: { color: css('--line') } } } } }));
   }
   App.ui.omsLast = { D, S, rows: srt, tot, pk };
 }
